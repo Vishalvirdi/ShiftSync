@@ -1,0 +1,9 @@
+# Learnings
+
+Three bullets per stage: what I learned, what surprised me, what I'd do differently.
+
+## Stage 1: Setup and skeleton
+
+- 
+- 
+- 

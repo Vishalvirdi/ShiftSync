@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: shiftsync
+      POSTGRES_PASSWORD: shiftsync
+      POSTGRES_DB: shiftsync
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U shiftsync']
+      interval: 5s
+      retries: 10
+
+  # Full app in a container: docker compose --profile app up --build
+  app:
+    profiles: ['app']
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://shiftsync:shiftsync@db:5432/shiftsync
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { Home, CalendarDays, ReceiptText, BriefcaseBusiness, Ellipsis, Plus, Clock3 } from 'lucide-react';
 
 const NAV = [
@@ -10,6 +11,7 @@ const NAV = [
 ];
 
 export default function AppShell() {
+  const { user } = useAuth();
   return (
     <div className="min-h-dvh md:flex">
       {/* Desktop sidebar */}
@@ -39,6 +41,17 @@ export default function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-auto flex items-center gap-3 border-t border-outline pt-4">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-container text-sm font-semibold text-primary">
+            {user.email[0].toUpperCase()}
+          </span>
+          <div className="min-w-0 text-sm">
+            <p className="truncate font-medium">{user.email}</p>
+            <p className="text-xs text-slate-500">
+              {user.activeJobs} active job{user.activeJobs === 1 ? '' : 's'}
+            </p>
+          </div>
+        </div>
       </aside>
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-28 md:px-8 md:pb-8">

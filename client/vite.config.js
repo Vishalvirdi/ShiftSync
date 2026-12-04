@@ -34,6 +34,8 @@ export default defineConfig({
   ],
   server: {
     host: true, // reachable from your phone on the LAN
-    proxy: { '/api': 'http://localhost:3000' },
+    // xfwd passes the address you opened (X-Forwarded-Host/Proto) so the server's
+    // same-origin check sees localhost:5173 (or your LAN IP), not the proxy target.
+    proxy: { '/api': { target: 'http://localhost:3000', xfwd: true } },
   },
 });

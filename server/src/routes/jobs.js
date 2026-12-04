@@ -1,0 +1,138 @@
+import { Router } from 'express';
+import { prisma } from '../db.js';
+import { parse } from '../middleware/validate.js';
+import { requireAuth } from '../middleware/security.js';
+import { HttpError, notFound } from '../lib/errors.js';
+import { todayUK, toDbDate, fromDbDate } from '../lib/dates.js';
+import { createJobSchema, updateJobSchema, jobSchema, addRateSchema } from '../schemas.js';
+
+export const jobsRouter = Router();
+jobsRouter.use(requireAuth);
+
+const DATE_FIELDS = ['startDate', 'endDate'];
+
+// A job has ended once its end date is in the past (the last day itself is still CURRENT).
+const statusFor = (endDate, today = todayUK()) => (endDate && endDate < today ? 'PAST' : 'CURRENT');
+
+function toDto(job, today = todayUK()) {
+  const rates = [...job.payRates]
+    .sort((a, b) => b.effectiveFrom - a.effectiveFrom)
+    .map((r) => ({ id: r.id, ratePence: r.ratePence, effectiveFrom: fromDbDate(r.effectiveFrom) }));
+  // Rate in force today; for a job that hasn't started yet, its first rate.
+  const current = rates.find((r) => r.effectiveFrom <= today) ?? rates.at(-1) ?? null;
+
+  return {
+    id: job.id,
+    employer: job.employer,
+    title: job.title,
+    colorIndex: job.colorIndex,
+    startDate: fromDbDate(job.startDate),
+    endDate: fromDbDate(job.endDate),
+    status: job.status,
+    payFrequency: job.payFrequency,
+    paydayRule: job.paydayRule,
+    arrearsPeriods: job.arrearsPeriods,
+    taxCode: job.taxCode,
+    pensionMethod: job.pensionMethod,
+    pensionPercentBp: job.pensionPercentBp,
+    currentRatePence: current?.ratePence ?? null,
+    currentRateId: current?.id ?? null,
+    rates,
+  };
+}
+
+function toDbFields(fields) {
+  const out = { ...fields };
+  for (const k of DATE_FIELDS) if (k in out) out[k] = out[k] ? toDbDate(out[k]) : null;
+  return out;
+}
+
+// Every lookup is scoped to the logged-in user: someone else's job is a plain 404.
+async function findOwnJob(req) {
+  const job = await prisma.job.findFirst({
+    where: { id: req.params.id, userId: req.session.userId },
+    include: { payRates: true },
+  });
+  if (!job) throw notFound();
+  return job;
+}
+
+jobsRouter.get('/', async (req, res) => {
+  const jobs = await prisma.job.findMany({
+    where: { userId: req.session.userId },
+    include: { payRates: true },
+    orderBy: [{ status: 'asc' }, { startDate: 'desc' }],
+  });
+  const today = todayUK();
+  res.json({ jobs: jobs.map((j) => toDto(j, today)) });
+});
+
+jobsRouter.post('/', async (req, res) => {
+  const { initialRatePence, ...fields } = parse(createJobSchema, req.body);
+  const userId = req.session.userId;
+  const colorIndex = await prisma.job.count({ where: { userId } });
+
+  const job = await prisma.job.create({
+    data: {
+      ...toDbFields(fields),
+      userId,
+      colorIndex,
+      status: statusFor(fields.endDate),
+      payRates: { create: { ratePence: initialRatePence, effectiveFrom: toDbDate(fields.startDate) } },
+    },
+    include: { payRates: true },
+  });
+  res.status(201).json({ job: toDto(job) });
+});
+
+jobsRouter.get('/:id', async (req, res) => {
+  res.json({ job: toDto(await findOwnJob(req)) });
+});
+
+jobsRouter.patch('/:id', async (req, res) => {
+  const job = await findOwnJob(req);
+  const patch = parse(updateJobSchema, req.body);
+
+  const { rates, currentRatePence, currentRateId, id, colorIndex, status, ...stored } = toDto(job);
+  const merged = parse(jobSchema, { ...stored, ...patch });
+
+  // Rates are never edited, so the start date can't move past the first rate.
+  const firstRate = rates.at(-1);
+  if (firstRate && merged.startDate > firstRate.effectiveFrom) {
+    throw new HttpError(400, 'Invalid request', [
+      { path: 'startDate', message: `Start date can't be after the first pay rate (${firstRate.effectiveFrom})` },
+    ]);
+  }
+
+  const updated = await prisma.job.update({
+    where: { id: job.id },
+    data: { ...toDbFields(patch), status: statusFor(merged.endDate) },
+    include: { payRates: true },
+  });
+  res.json({ job: toDto(updated) });
+});
+
+jobsRouter.delete('/:id', async (req, res) => {
+  const job = await findOwnJob(req);
+  await prisma.job.delete({ where: { id: job.id } });
+  res.status(204).end();
+});
+
+// A pay change adds a new row from a date. Old rows stay as they are, so old shifts keep old rates.
+jobsRouter.post('/:id/rates', async (req, res) => {
+  const job = await findOwnJob(req);
+  const { ratePence, effectiveFrom } = parse(addRateSchema, req.body);
+
+  const start = fromDbDate(job.startDate);
+  if (effectiveFrom < start) {
+    throw new HttpError(400, 'Invalid request', [
+      { path: 'effectiveFrom', message: `Pick a date on or after the job started (${start})` },
+    ]);
+  }
+  if (job.payRates.some((r) => fromDbDate(r.effectiveFrom) === effectiveFrom)) {
+    throw new HttpError(409, 'There is already a rate starting on that date');
+  }
+
+  await prisma.payRate.create({ data: { jobId: job.id, ratePence, effectiveFrom: toDbDate(effectiveFrom) } });
+  res.status(201).json({ job: toDto(await findOwnJob(req)) });
+});

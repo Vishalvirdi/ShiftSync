@@ -1,18 +1,32 @@
 import { Routes, Route } from 'react-router';
+import RequireAuth from './auth/RequireAuth.jsx';
 import AppShell from './components/AppShell.jsx';
 import Home from './pages/Home.jsx';
+import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
+import Jobs from './pages/Jobs.jsx';
+import JobForm from './pages/JobForm.jsx';
+import JobDetail from './pages/JobDetail.jsx';
+import More from './pages/More.jsx';
 import Placeholder from './pages/Placeholder.jsx';
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<Home />} />
-        <Route path="shifts" element={<Placeholder title="Shifts" stage={4} />} />
-        <Route path="payslips" element={<Placeholder title="Payslips" stage={7} />} />
-        <Route path="jobs" element={<Placeholder title="Jobs" stage={2} />} />
-        <Route path="more" element={<Placeholder title="More" stage={11} />} />
-        <Route path="*" element={<Placeholder title="Page not found" />} />
+      <Route path="login" element={<Login />} />
+      <Route path="register" element={<Register />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
+          <Route index element={<Home />} />
+          <Route path="shifts" element={<Placeholder title="Shifts" stage={4} />} />
+          <Route path="payslips" element={<Placeholder title="Payslips" stage={7} />} />
+          <Route path="jobs" element={<Jobs />} />
+          <Route path="jobs/new" element={<JobForm />} />
+          <Route path="jobs/:id" element={<JobDetail />} />
+          <Route path="jobs/:id/edit" element={<JobForm />} />
+          <Route path="more" element={<More />} />
+          <Route path="*" element={<Placeholder title="Page not found" />} />
+        </Route>
       </Route>
     </Routes>
   );

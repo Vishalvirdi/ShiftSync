@@ -1,0 +1,5 @@
+# Keep LF everywhere (Linux CI, Docker); Windows editors handle LF fine.
+* text=auto eol=lf
+*.docx binary
+*.png binary
+*.ico binary

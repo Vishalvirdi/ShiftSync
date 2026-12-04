@@ -2,6 +2,11 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { sessionMiddleware } from './session.js';
+import { originCheck } from './middleware/security.js';
+import { HttpError } from './lib/errors.js';
+import { authRouter } from './routes/auth.js';
+import { jobsRouter } from './routes/jobs.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
@@ -11,12 +16,23 @@ export function createApp() {
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Render sits behind a proxy
-  app.use(express.json({ limit: '100kb' }));
+  app.use((_req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin',
+      'X-Frame-Options': 'DENY',
+    });
+    next();
+  });
 
   // ---- API ----
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', time: new Date().toISOString() });
   });
+
+  app.use('/api', originCheck, express.json({ limit: '100kb' }), sessionMiddleware());
+  app.use('/api/auth', authRouter);
+  app.use('/api/jobs', jobsRouter);
 
   // Unknown API routes are JSON 404s, never the SPA page.
   app.use('/api', (_req, res) => {
@@ -38,10 +54,15 @@ export function createApp() {
     });
   }
 
-  // Error handler: no stack traces to the client.
+  // Errors: known ones as JSON with their status; anything else is a 500 with no details.
   app.use((err, _req, res, _next) => {
+    if (err instanceof HttpError) {
+      return res.status(err.status).json({ error: err.message, ...(err.details && { details: err.details }) });
+    }
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large' });
     console.error(err);
-    res.status(err.status || 500).json({ error: 'Something went wrong' });
+    res.status(500).json({ error: 'Something went wrong' });
   });
 
   return app;

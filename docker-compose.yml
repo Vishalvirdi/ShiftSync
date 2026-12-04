@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: shiftsync
       POSTGRES_DB: shiftsync
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5434:5432'  # 5432 = local Windows Postgres, 5433 = LeaseSync
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,10 +19,12 @@ services:
     profiles: ['app']
     build: .
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://shiftsync:shiftsync@db:5432/shiftsync
+      SESSION_SECRET: local-docker-only-not-a-real-secret-0123456789
+      COOKIE_SECURE: 'false' # local http only; never set this on Render
     depends_on:
       db:
         condition: service_healthy

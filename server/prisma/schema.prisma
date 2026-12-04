@@ -1,0 +1,87 @@
+// ShiftSync data model. Money is whole pence (Int), percentages are basis points (500 = 5%).
+// Dates without a time (job start, rate effective-from) are @db.Date.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum JobStatus {
+  CURRENT
+  PAST
+}
+
+enum PayFrequency {
+  WEEKLY
+  FORTNIGHTLY
+  FOUR_WEEKLY
+  MONTHLY
+}
+
+enum PensionMethod {
+  NONE
+  RELIEF_AT_SOURCE
+  NET_PAY
+  SALARY_SACRIFICE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  // Only month and year: enough for the minimum wage age band.
+  birthMonth   Int
+  birthYear    Int
+  createdAt    DateTime @default(now())
+  jobs         Job[]
+}
+
+model Job {
+  id               String        @id @default(cuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employer         String
+  title            String
+  // Index into the design's job colour palette, fixed when the job is created.
+  colorIndex       Int           @default(0)
+  startDate        DateTime      @db.Date
+  endDate          DateTime?     @db.Date
+  status           JobStatus     @default(CURRENT)
+  payFrequency     PayFrequency
+  // e.g. "FRI" (weekly/fortnightly/4-weekly) or "DAY_28", "LAST_DAY", "LAST_FRI" (monthly).
+  paydayRule       String?
+  arrearsPeriods   Int           @default(0)
+  taxCode          String        @default("1257L")
+  pensionMethod    PensionMethod @default(NONE)
+  pensionPercentBp Int           @default(0)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  payRates         PayRate[]
+
+  @@index([userId])
+}
+
+// Rate history: a pay rise adds a row. Rows are never edited or deleted on their own.
+model PayRate {
+  id            String   @id @default(cuid())
+  jobId         String
+  job           Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  ratePence     Int
+  effectiveFrom DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  @@unique([jobId, effectiveFrom])
+}
+
+// express-session store (connect-pg-simple). Owned by Prisma so migrations create it.
+model Session {
+  sid    String   @id @db.VarChar
+  sess   Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire])
+  @@map("session")
+}

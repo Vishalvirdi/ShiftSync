@@ -1,0 +1,23 @@
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+
+const tooMany = (_req, res) => res.status(429).json({ error: 'Too many attempts. Try again later.' });
+
+// 5 failed logins per email per IP in 15 minutes; the 6th gets 429. Successful logins don't count.
+export const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${String(req.body?.email || '').toLowerCase()}`,
+  handler: tooMany,
+});
+
+// New accounts per IP per hour. Tests raise this with REGISTER_LIMIT.
+export const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: Number(process.env.REGISTER_LIMIT) || 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: tooMany,
+});

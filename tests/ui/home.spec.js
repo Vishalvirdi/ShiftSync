@@ -7,12 +7,12 @@ test('logged out, you land on the login page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
 });
 
-test('home page renders the empty state and reaches the API', async ({ page }) => {
+test('home page shows the empty state for a new account', async ({ page }) => {
   await loginPage(page);
   await page.goto('/');
   await expect(page).toHaveTitle('ShiftSync');
   await expect(page.getByRole('heading', { name: 'No shifts logged yet' })).toBeVisible();
-  await expect(page.getByTestId('api-status')).toHaveText('API: ok');
+  await expect(page.getByRole('button', { name: 'Add your first shift' })).toBeVisible();
 });
 
 test('navigation reaches every section, and deep links work', async ({ page }) => {

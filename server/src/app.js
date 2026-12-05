@@ -7,6 +7,7 @@ import { originCheck } from './middleware/security.js';
 import { HttpError } from './lib/errors.js';
 import { authRouter } from './routes/auth.js';
 import { jobsRouter } from './routes/jobs.js';
+import { shiftsRouter } from './routes/shifts.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
@@ -33,6 +34,7 @@ export function createApp() {
   app.use('/api', originCheck, express.json({ limit: '100kb' }), sessionMiddleware());
   app.use('/api/auth', authRouter);
   app.use('/api/jobs', jobsRouter);
+  app.use('/api/shifts', shiftsRouter);
 
   // Unknown API routes are JSON 404s, never the SPA page.
   app.use('/api', (_req, res) => {

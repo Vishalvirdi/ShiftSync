@@ -21,6 +21,11 @@ enum PayFrequency {
   MONTHLY
 }
 
+enum ShiftSource {
+  MANUAL
+  SHIFT_MODE
+}
+
 enum PensionMethod {
   NONE
   RELIEF_AT_SOURCE
@@ -57,9 +62,20 @@ model Job {
   taxCode          String        @default("1257L")
   pensionMethod    PensionMethod @default(NONE)
   pensionPercentBp Int           @default(0)
+
+  // Optional extras. Multipliers in basis points (15000 = time and a half); null = not used.
+  sundayMultiplierBp      Int?
+  bankHolidayMultiplierBp Int?
+  nightMultiplierBp       Int?
+  nightStartMins          Int? // minutes after midnight, e.g. 1320 = 22:00
+  nightEndMins            Int?
+  overtimeAfterMins       Int? // per week, Monday to Sunday
+  overtimeMultiplierBp    Int?
+
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
   payRates         PayRate[]
+  shifts           Shift[]
 
   @@index([userId])
 }
@@ -74,6 +90,24 @@ model PayRate {
   createdAt     DateTime @default(now())
 
   @@unique([jobId, effectiveFrom])
+}
+
+// A worked shift. Times are UK wall-clock minutes after midnight; if end <= start it ends next day.
+// Pay is never stored: it's worked out from the job's rate history each time, so it can't go stale.
+model Shift {
+  id        String      @id @default(cuid())
+  jobId     String
+  job       Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  date      DateTime    @db.Date
+  startMins Int
+  endMins   Int
+  breakMins Int         @default(0)
+  notes     String?
+  source    ShiftSource @default(MANUAL)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([jobId, date])
 }
 
 // express-session store (connect-pg-simple). Owned by Prisma so migrations create it.

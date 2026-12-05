@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { RouteProgress } from './Loader.jsx';
+import { ShiftSheetProvider, useShiftSheet } from '../shifts/ShiftSheetContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Home, CalendarDays, ReceiptText, BriefcaseBusiness, Ellipsis, Plus, Clock3 } from 'lucide-react';
 
@@ -12,7 +13,16 @@ const NAV = [
 ];
 
 export default function AppShell() {
+  return (
+    <ShiftSheetProvider>
+      <Shell />
+    </ShiftSheetProvider>
+  );
+}
+
+function Shell() {
   const { user } = useAuth();
+  const { openAdd } = useShiftSheet();
   const { pathname } = useLocation();
   return (
     <div className="min-h-dvh md:flex">
@@ -25,7 +35,7 @@ export default function AppShell() {
           </span>
           <span className="font-semibold">ShiftSync</span>
         </div>
-        <button type="button" className="btn-primary mb-4 w-full rounded-full">
+        <button type="button" className="btn-primary mb-4 w-full rounded-full" onClick={() => openAdd()}>
           <Plus size={16} /> Shift
         </button>
         <nav aria-label="Main" className="flex flex-col gap-1">
@@ -68,6 +78,7 @@ export default function AppShell() {
       <button
         type="button"
         aria-label="Add shift"
+        onClick={() => openAdd()}
         className="btn-primary fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 py-3 whitespace-nowrap shadow-lg shadow-primary/30 md:hidden"
       >
         <Plus size={16} /> Shift

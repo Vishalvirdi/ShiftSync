@@ -29,6 +29,22 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | GET, POST | /api/jobs | POST needs `initialRatePence` |
 | GET, PATCH, DELETE | /api/jobs/:id | someone else's job is 404 |
 | POST | /api/jobs/:id/rates | adds a rate from a date; rates are never edited |
+| GET | /api/shifts?from&to | shifts with minutes and pay, plus totals (max 400 days) |
+| POST | /api/shifts | jobId, date, start, end ("HH:mm"), breakMins, notes |
+| GET, PATCH, DELETE | /api/shifts/:id | |
+| POST | /api/shifts/preview | live estimate; saves nothing |
+| POST | /api/shifts/copy-week | from, to (any day in each week); skips clashes |
+
+## Pay rules (server/src/pay)
+
+- Shift length = end − start − unpaid break, using real UK times, so clock-change nights are 7 h or 9 h.
+- If end is not after start, the shift ends the next day.
+- The rate is the one in force on the shift's date. Pay rises add a rate and never change old shifts.
+- Optional extras per job: Sunday, bank holiday (GOV.UK, England and Wales), night window, and weekly overtime (Monday to Sunday, per job).
+  The highest one applies; they don't stack.
+- The unpaid break is taken from the middle of the shift.
+- Gross per shift = minutes × rate × multiplier ÷ 60, rounded once to the nearest penny. Pay is worked out on read and never stored.
+- Shifts can't overlap, even across jobs.
 
 Money is whole pence (`1271` = £12.71), dates are `YYYY-MM-DD`, and pension % is basis points (`500` = 5%).
 Change requests must send JSON and an `Origin` header from this site.

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { parsePoundsToPence, parsePercentToBp } from '../lib/money.js';
+import { parsePoundsToPence, parsePercentToBp, parseMultiplierToBp } from '../lib/money.js';
 import { FREQUENCIES, PENSION_METHODS, paydayOptions, todayISO } from '../lib/jobs.js';
 import { Field, ErrorBanner } from '../components/ui.jsx';
 import { PageLoader, Spinner } from '../components/Loader.jsx';
@@ -20,7 +20,52 @@ const EMPTY = {
   taxCode: '1257L',
   pensionMethod: 'NONE',
   pensionPercent: '',
+  // Extra pay (optional)
+  sundayOn: false, sunday: '1.5',
+  bankHolidayOn: false, bankHoliday: '2',
+  nightOn: false, night: '1.25', nightStart: '22:00', nightEnd: '06:00',
+  overtimeOn: false, overtimeHours: '40', overtime: '1.5',
 };
+
+const minsToTime = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const timeToMins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const bpToText = (bp) => String(bp / 10_000);
+
+// Stored job -> form strings for the extras.
+function extrasToForm(job) {
+  return {
+    sundayOn: !!job.sundayMultiplierBp, sunday: job.sundayMultiplierBp ? bpToText(job.sundayMultiplierBp) : EMPTY.sunday,
+    bankHolidayOn: !!job.bankHolidayMultiplierBp,
+    bankHoliday: job.bankHolidayMultiplierBp ? bpToText(job.bankHolidayMultiplierBp) : EMPTY.bankHoliday,
+    nightOn: !!job.nightMultiplierBp, night: job.nightMultiplierBp ? bpToText(job.nightMultiplierBp) : EMPTY.night,
+    nightStart: job.nightStartMins != null ? minsToTime(job.nightStartMins) : EMPTY.nightStart,
+    nightEnd: job.nightEndMins != null ? minsToTime(job.nightEndMins) : EMPTY.nightEnd,
+    overtimeOn: !!job.overtimeAfterMins,
+    overtimeHours: job.overtimeAfterMins ? String(job.overtimeAfterMins / 60) : EMPTY.overtimeHours,
+    overtime: job.overtimeMultiplierBp ? bpToText(job.overtimeMultiplierBp) : EMPTY.overtime,
+  };
+}
+
+// Form strings -> API fields, collecting errors for bad input.
+function extrasToBody(form, errors) {
+  const mult = (on, text, key) => {
+    if (!on) return null;
+    const bp = parseMultiplierToBp(text);
+    if (bp == null || bp < 10_000 || bp > 30_000) errors[key] = 'Enter a multiplier from 1 to 3, like 1.5';
+    return bp;
+  };
+  const otHundredths = parsePoundsToPence(form.overtimeHours); // "37.5" -> 3750, parsed as text
+  if (form.overtimeOn && (otHundredths == null || otHundredths < 100)) errors.overtimeAfterMins = 'Enter hours a week, like 40';
+  return {
+    sundayMultiplierBp: mult(form.sundayOn, form.sunday, 'sundayMultiplierBp'),
+    bankHolidayMultiplierBp: mult(form.bankHolidayOn, form.bankHoliday, 'bankHolidayMultiplierBp'),
+    nightMultiplierBp: mult(form.nightOn, form.night, 'nightMultiplierBp'),
+    nightStartMins: form.nightOn ? timeToMins(form.nightStart) : null,
+    nightEndMins: form.nightOn ? timeToMins(form.nightEnd) : null,
+    overtimeAfterMins: form.overtimeOn && otHundredths != null ? Math.round((otHundredths * 60) / 100) : null,
+    overtimeMultiplierBp: mult(form.overtimeOn, form.overtime, 'overtimeMultiplierBp'),
+  };
+}
 
 export default function JobForm() {
   const { id } = useParams();
@@ -43,6 +88,7 @@ export default function JobForm() {
           paydayRule: job.paydayRule ?? '',
           arrearsPeriods: String(job.arrearsPeriods),
           pensionPercent: job.pensionPercentBp ? String(job.pensionPercentBp / 100) : '',
+          ...extrasToForm(job),
         }),
       )
       .catch(setError);
@@ -70,6 +116,7 @@ export default function JobForm() {
     if (!isEdit && ratePence == null) local.initialRatePence = 'Enter a rate like 12.71';
     const pensionPercentBp = form.pensionMethod === 'NONE' ? 0 : parsePercentToBp(form.pensionPercent || '0');
     if (pensionPercentBp == null) local.pensionPercentBp = 'Enter a percentage like 5';
+    const extras = extrasToBody(form, local);
     if (Object.keys(local).length) return setErrors(local);
 
     const body = {
@@ -83,6 +130,7 @@ export default function JobForm() {
       taxCode: form.taxCode,
       pensionMethod: form.pensionMethod,
       pensionPercentBp,
+      ...extras,
       ...(!isEdit && { initialRatePence: ratePence }),
     };
 
@@ -197,6 +245,8 @@ export default function JobForm() {
           )}
         </div>
 
+        <ExtraPay form={form} setForm={setForm} errors={errors} />
+
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-between">
           {isEdit ? (
             <button type="button" onClick={remove} className="btn-secondary text-error">
@@ -216,6 +266,69 @@ export default function JobForm() {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+// "Extra pay (optional)": Sunday, bank holiday, night and overtime multipliers.
+function ExtraPay({ form, setForm, errors }) {
+  const toggle = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.checked }));
+  const text = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const anyOn = form.sundayOn || form.bankHolidayOn || form.nightOn || form.overtimeOn;
+
+  const multInput = (k, errKey, label) => (
+    <Field label={label} htmlFor={k} error={errors[errKey]}>
+      <input id={k} inputMode="decimal" className="input" value={form[k]} onChange={text(k)} aria-invalid={!!errors[errKey]} />
+    </Field>
+  );
+
+  return (
+    <details className="group space-y-3" open={anyOn}>
+      <summary className="cursor-pointer list-none text-sm font-semibold text-slate-700">
+        Extra pay (optional) <span className="font-normal text-slate-500">· Sundays, bank holidays, nights, overtime</span>
+      </summary>
+      <div className="mt-3 space-y-3">
+        <ExtraRow checked={form.sundayOn} onToggle={toggle('sundayOn')} label="Sunday pay">
+          {multInput('sunday', 'sundayMultiplierBp', 'Sunday multiplier (×)')}
+        </ExtraRow>
+        <ExtraRow checked={form.bankHolidayOn} onToggle={toggle('bankHolidayOn')} label="Bank holiday pay" hint="England and Wales bank holidays, from GOV.UK.">
+          {multInput('bankHoliday', 'bankHolidayMultiplierBp', 'Bank holiday multiplier (×)')}
+        </ExtraRow>
+        <ExtraRow checked={form.nightOn} onToggle={toggle('nightOn')} label="Night pay">
+          <div className="grid grid-cols-3 gap-2">
+            {multInput('night', 'nightMultiplierBp', 'Multiplier (×)')}
+            <Field label="From" htmlFor="nightStart" error={errors.nightStartMins}>
+              <input id="nightStart" type="time" className="input" value={form.nightStart} onChange={text('nightStart')} />
+            </Field>
+            <Field label="Until" htmlFor="nightEnd" error={errors.nightEndMins}>
+              <input id="nightEnd" type="time" className="input" value={form.nightEnd} onChange={text('nightEnd')} />
+            </Field>
+          </div>
+        </ExtraRow>
+        <ExtraRow checked={form.overtimeOn} onToggle={toggle('overtimeOn')} label="Overtime" hint="Counted Monday to Sunday, for this job only.">
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="After (hours a week)" htmlFor="overtimeHours" error={errors.overtimeAfterMins}>
+              <input id="overtimeHours" inputMode="decimal" className="input" value={form.overtimeHours} onChange={text('overtimeHours')} />
+            </Field>
+            {multInput('overtime', 'overtimeMultiplierBp', 'Multiplier (×)')}
+          </div>
+        </ExtraRow>
+        <p className="text-xs text-slate-500">If more than one applies at the same time, the highest is used; they don't add up.</p>
+      </div>
+    </details>
+  );
+}
+
+// Top-level so React keeps the same inputs between renders (focus isn't lost while typing).
+function ExtraRow({ checked, onToggle, label, hint, children }) {
+  return (
+    <div className="space-y-2 rounded-xl border border-outline p-3">
+      <label className="flex items-center justify-between gap-3 text-sm font-medium text-slate-700">
+        {label}
+        <input type="checkbox" className="size-5 accent-primary" checked={checked} onChange={onToggle} />
+      </label>
+      {checked && children}
+      {checked && hint && <p className="text-xs text-slate-500">{hint}</p>}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { ArrowLeft, CalendarClock, Pencil } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/useApi.js';
-import { formatPence, parsePoundsToPence, formatBp } from '../lib/money.js';
+import { formatPence, parsePoundsToPence, formatBp, formatMultiplier } from '../lib/money.js';
 import {
   jobColor, frequencyLabel, arrearsLabel, paydayLabel, pensionLabel, formatMonthYear, formatDate, todayISO,
 } from '../lib/jobs.js';
@@ -89,6 +89,7 @@ function Details({ job }) {
         ['Payday', paydayLabel(job)],
         ['Tax code', job.taxCode],
         ['Pension', job.pensionMethod === 'NONE' ? pensionLabel('NONE') : `${pensionLabel(job.pensionMethod)} · ${formatBp(job.pensionPercentBp)}`],
+        ['Extra pay', extrasSummary(job)],
       ]}
     />
   );
@@ -191,4 +192,15 @@ function PayRates({ job, onChange }) {
       )}
     </div>
   );
+}
+
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+function extrasSummary(job) {
+  const parts = [];
+  if (job.sundayMultiplierBp) parts.push(`Sundays ${formatMultiplier(job.sundayMultiplierBp)}`);
+  if (job.bankHolidayMultiplierBp) parts.push(`Bank holidays ${formatMultiplier(job.bankHolidayMultiplierBp)}`);
+  if (job.nightMultiplierBp) parts.push(`Nights ${hhmm(job.nightStartMins)}–${hhmm(job.nightEndMins)} ${formatMultiplier(job.nightMultiplierBp)}`);
+  if (job.overtimeAfterMins) parts.push(`Over ${job.overtimeAfterMins / 60} h/week ${formatMultiplier(job.overtimeMultiplierBp)}`);
+  return parts.length ? parts.join(' · ') : 'None';
 }

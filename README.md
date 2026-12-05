@@ -26,8 +26,8 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | POST | /api/auth/login | 5 failed tries per email per 15 min, then 429 |
 | POST | /api/auth/logout | |
 | GET | /api/auth/me | |
-| GET, POST | /api/jobs | POST needs `initialRatePence` |
-| GET, PATCH, DELETE | /api/jobs/:id | someone else's job is 404 |
+| GET, POST | /api/jobs | POST needs `initialRatePence`; GET adds `stats` (hours, earned, avg rate, this month) per job |
+| GET, PATCH, DELETE | /api/jobs/:id | someone else's job is 404; PATCH `endDate` ends a job (it can't end before its last shift), `null` reopens it |
 | POST | /api/jobs/:id/rates | adds a rate from a date; rates are never edited |
 | GET | /api/shifts?from&to | shifts with minutes and pay, plus totals (max 400 days) |
 | POST | /api/shifts | jobId, date, start, end ("HH:mm"), breakMins, notes |
@@ -36,6 +36,8 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | POST | /api/shifts/copy-week | from, to (any day in each week); skips clashes |
 | GET | /api/dashboard?period&date | week, month or taxyear "so far" as of date: totals, take-home estimate, paydays, minimum wage warnings, charts |
 | PATCH | /api/auth/me | settings: weekStartDay (0 = Sunday … 6 = Saturday) |
+| GET, POST, DELETE | /api/calendar | calendar feed status; POST makes a new link (the old one stops working); DELETE turns it off |
+| GET | /ics/:token.ics | no login: the token is the key. Shifts from 30 days ago to 180 days ahead. Only a SHA-256 hash of the token is stored |
 
 ## Pay rules (server/src/pay)
 

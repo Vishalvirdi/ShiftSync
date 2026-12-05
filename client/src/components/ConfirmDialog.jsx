@@ -3,7 +3,7 @@ import { Spinner } from './Loader.jsx';
 
 // Modal confirm built on <dialog>: focus is trapped, Esc and the backdrop cancel.
 export default function ConfirmDialog({
-  open, title, message, icon: Icon, confirmLabel, busyLabel = 'Working…', busy = false, danger = false, onConfirm, onCancel,
+  open, title, message, icon: Icon, confirmLabel, busyLabel = 'Working…', busy = false, danger = false, onConfirm, onCancel, children,
 }) {
   const ref = useRef(null);
   // Unique per dialog: several can be on a page, and each must announce its own title.
@@ -42,6 +42,7 @@ export default function ConfirmDialog({
             <p className="text-sm text-slate-500">{message}</p>
           </div>
         </div>
+        {children}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy} autoFocus>
             Cancel

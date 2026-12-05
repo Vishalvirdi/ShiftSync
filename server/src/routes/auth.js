@@ -6,6 +6,7 @@ import { loginLimiter, registerLimiter } from '../middleware/rateLimits.js';
 import { requireAuth } from '../middleware/security.js';
 import { startSession } from '../session.js';
 import { HttpError } from '../lib/errors.js';
+import { todayUK, toDbDate } from '../lib/dates.js';
 import { registerSchema, loginSchema, settingsSchema } from '../schemas.js';
 
 export const authRouter = Router();
@@ -59,7 +60,10 @@ authRouter.post('/logout', (req, res, next) => {
 authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.session.userId } });
   if (!user) throw new HttpError(401, 'Please log in');
-  const activeJobs = await prisma.job.count({ where: { userId: user.id, status: 'CURRENT' } });
+  // Current = no end date, or ending today or later.
+  const activeJobs = await prisma.job.count({
+    where: { userId: user.id, OR: [{ endDate: null }, { endDate: { gte: toDbDate(todayUK()) } }] },
+  });
   res.json({ user: { ...publicUser(user), activeJobs } });
 });
 

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, CalendarClock, Pencil } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CalendarX, Pencil, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/useApi.js';
-import { formatPence, parsePoundsToPence, formatBp, formatMultiplier } from '../lib/money.js';
+import { formatPence, formatPenceWhole, parsePoundsToPence, formatBp, formatMultiplier } from '../lib/money.js';
+import { formatHours } from '../lib/time.js';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import {
   jobColor, frequencyLabel, arrearsLabel, paydayLabel, pensionLabel, formatMonthYear, formatDate, todayISO,
 } from '../lib/jobs.js';
@@ -56,7 +58,7 @@ export default function JobDetail() {
         ))}
       </div>
 
-      {tab === 'Details' && <Details job={job} />}
+      {tab === 'Details' && <Details job={job} onChange={(j) => setData({ job: { ...j, stats: job.stats } })} />}
       {tab === 'Pay rates' && <PayRates job={job} onChange={(job) => setData({ job })} />}
       {tab === 'Tasks' && (
         <div className="card text-sm text-slate-500">Shift task alarms arrive in Stage 9.</div>
@@ -78,8 +80,24 @@ function Rows({ rows }) {
   );
 }
 
-function Details({ job }) {
+function Details({ job, onChange }) {
+  const s = job.stats;
   return (
+    <div className="space-y-4">
+      <section className="card grid grid-cols-3 gap-2 text-center" aria-label="Totals so far" data-testid="job-detail-totals">
+        <div>
+          <p className="text-xs text-slate-500">Hours</p>
+          <p className="font-semibold">{formatHours(s.minutes)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-500">Earned</p>
+          <p className="font-semibold">{formatPenceWhole(s.grossPence)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-500">Avg rate</p>
+          <p className="font-semibold">{s.avgRatePence ? `${formatPence(s.avgRatePence)}/h` : '—'}</p>
+        </div>
+      </section>
     <Rows
       rows={[
         ['Employer', job.employer],
@@ -92,6 +110,76 @@ function Details({ job }) {
         ['Extra pay', extrasSummary(job)],
       ]}
     />
+      <EndJob job={job} onChange={onChange} />
+    </div>
+  );
+}
+
+// End a job (it moves to Past jobs, its shifts and totals stay) or reopen a past one.
+function EndJob({ job, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [endDate, setEndDate] = useState(todayISO());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function save(value) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api(`/jobs/${job.id}`, { method: 'PATCH', body: { endDate: value } });
+      onChange(res.job);
+      setOpen(false);
+    } catch (err) {
+      setError(err.fieldErrors?.endDate ? { message: err.fieldErrors.endDate } : err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (job.status === 'PAST') {
+    return (
+      <div className="space-y-2">
+        <ErrorBanner error={error} />
+        <button type="button" className="btn-secondary w-full" onClick={() => save(null)} disabled={busy}>
+          {busy ? <Spinner /> : <RotateCcw size={16} />} Reopen job
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-secondary w-full text-error"
+        onClick={() => {
+          setEndDate(job.endDate ?? todayISO());
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        <CalendarX size={16} /> End job
+      </button>
+      <ConfirmDialog
+        open={open}
+        icon={CalendarX}
+        danger
+        title={`End your job at ${job.employer}?`}
+        message="It moves to Past jobs. Its shifts, pay history and totals are kept."
+        confirmLabel="End job"
+        busyLabel="Saving…"
+        busy={busy}
+        onConfirm={() => save(endDate)}
+        onCancel={() => setOpen(false)}
+      >
+        <div className="space-y-2">
+          <ErrorBanner error={error} />
+          <Field label="Last day" htmlFor="jobEndDate">
+            <input id="jobEndDate" type="date" className="input" min={job.startDate} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          </Field>
+        </div>
+      </ConfirmDialog>
+    </>
   );
 }
 

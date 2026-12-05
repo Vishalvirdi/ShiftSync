@@ -33,3 +33,7 @@ export function parseMultiplierToBp(input) {
 }
 
 export const formatMultiplier = (bp) => `×${bp / 10_000}`;
+
+// Whole pounds for big totals: 489012 -> "£4,890".
+const gbpWhole = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+export const formatPenceWhole = (pence) => (pence == null ? '—' : gbpWhole.format(Math.round(pence / 100)));

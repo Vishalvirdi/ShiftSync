@@ -43,3 +43,23 @@ test('app is installable: manifest and service worker', async ({ page, request }
   });
   expect(swReady).toBe(true);
 });
+
+test('mobile: + Shift button sits above the tab bar, not on it', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'mobile layout only');
+  await loginPage(page);
+  await page.goto('/');
+  const fab = await page.getByRole('button', { name: 'Add shift' }).boundingBox();
+  const tabs = await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).boundingBox();
+  const viewport = page.viewportSize();
+  expect(fab.y + fab.height).toBeLessThanOrEqual(tabs.y - 8); // at least 8px gap
+  expect(fab.x + fab.width).toBeLessThanOrEqual(viewport.width); // fully on screen
+});
+
+test('switching tabs shows the progress bar', async ({ page }) => {
+  await loginPage(page);
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
+  await nav.getByRole('link', { name: 'Jobs' }).click();
+  await expect(page.locator('.animate-route-progress')).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+});

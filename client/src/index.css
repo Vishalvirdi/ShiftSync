@@ -42,3 +42,29 @@
   @apply w-full rounded-xl border border-outline-strong bg-surface-card px-3 py-2.5 text-sm text-slate-900 outline-none
     placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 aria-invalid:border-error;
 }
+
+/* Motion: top progress bar on tab switch, page fade-in, loader logo pulse. */
+@theme {
+  --animate-route-progress: route-progress 450ms ease-out forwards;
+  --animate-page-in: page-in 180ms ease-out;
+  --animate-soft-pulse: soft-pulse 1.4s ease-in-out infinite;
+
+  @keyframes route-progress {
+    0% { width: 0%; opacity: 1; }
+    25% { width: 55%; opacity: 1; }   /* about 100ms of visible loading */
+    70% { width: 90%; opacity: 1; }
+    100% { width: 100%; opacity: 0; }
+  }
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes soft-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(0.88); opacity: 0.7; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-in, .animate-soft-pulse { animation: none; }
+}

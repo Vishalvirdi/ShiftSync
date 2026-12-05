@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Field, ErrorBanner } from '../components/ui.jsx';
 import AuthLayout from './AuthLayout.jsx';
+import { Spinner } from '../components/Loader.jsx';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -67,7 +68,13 @@ export default function Register() {
           )}
         </fieldset>
         <button type="submit" className="btn-primary w-full" disabled={busy}>
-          {busy ? 'Creating…' : 'Create account'}
+          {busy ? (
+            <>
+              <Spinner /> Creating…
+            </>
+          ) : (
+            'Create account'
+          )}
         </button>
       </form>
       <p className="text-center text-sm text-slate-500">

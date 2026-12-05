@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { RouteProgress } from './Loader.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Home, CalendarDays, ReceiptText, BriefcaseBusiness, Ellipsis, Plus, Clock3 } from 'lucide-react';
 
@@ -12,8 +13,10 @@ const NAV = [
 
 export default function AppShell() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   return (
     <div className="min-h-dvh md:flex">
+      <RouteProgress routeKey={pathname} />
       {/* Desktop sidebar */}
       <aside className="hidden w-56 shrink-0 flex-col border-r border-outline bg-surface-card p-4 md:flex">
         <div className="mb-5 flex items-center gap-2 px-1">
@@ -54,14 +57,18 @@ export default function AppShell() {
         </div>
       </aside>
 
-      <main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-28 md:px-8 md:pb-8">
-        <Outlet />
+      {/* Bottom padding on mobile keeps the last card clear of the tab bar and the + Shift button. */}
+      <main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-8">
+        <div key={pathname} className="animate-page-in">
+          <Outlet />
+        </div>
       </main>
 
       {/* Mobile FAB */}
       <button
         type="button"
-        className="btn-primary fixed right-4 bottom-20 rounded-full px-5 shadow-lg md:hidden"
+        aria-label="Add shift"
+        className="btn-primary fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 py-3 whitespace-nowrap shadow-lg shadow-primary/30 md:hidden"
       >
         <Plus size={16} /> Shift
       </button>
@@ -69,7 +76,7 @@ export default function AppShell() {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 grid grid-cols-5 border-t border-outline bg-surface-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-outline bg-surface-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink

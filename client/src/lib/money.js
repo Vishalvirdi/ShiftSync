@@ -24,3 +24,12 @@ export function parsePercentToBp(input) {
 export function formatBp(bp) {
   return `${(bp / 100).toString()}%`;
 }
+
+// "1.5" -> 15000 basis points (pay multiplier). null if invalid.
+export function parseMultiplierToBp(input) {
+  const m = String(input).trim().replace(/^[x×]|[x×]$/gi, '').match(/^(\d)(?:\.(\d{1,2}))?$/);
+  if (!m) return null;
+  return Number(m[1]) * 10_000 + Number((m[2] || '0').padEnd(2, '0')) * 100;
+}
+
+export const formatMultiplier = (bp) => `×${bp / 10_000}`;

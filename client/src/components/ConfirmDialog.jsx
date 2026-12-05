@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Spinner } from './Loader.jsx';
 
 // Modal confirm built on <dialog>: focus is trapped, Esc and the backdrop cancel.
@@ -6,6 +6,8 @@ export default function ConfirmDialog({
   open, title, message, icon: Icon, confirmLabel, busyLabel = 'Working…', busy = false, danger = false, onConfirm, onCancel,
 }) {
   const ref = useRef(null);
+  // Unique per dialog: several can be on a page, and each must announce its own title.
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -16,7 +18,7 @@ export default function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="confirm-title"
+      aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault(); // Esc: let React state close it
         if (!busy) onCancel();
@@ -34,7 +36,7 @@ export default function ConfirmDialog({
             </span>
           )}
           <div className="space-y-1">
-            <h2 id="confirm-title" className="text-lg font-semibold">
+            <h2 id={titleId} className="text-lg font-semibold">
               {title}
             </h2>
             <p className="text-sm text-slate-500">{message}</p>

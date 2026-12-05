@@ -8,6 +8,7 @@ import Jobs from './pages/Jobs.jsx';
 import JobForm from './pages/JobForm.jsx';
 import JobDetail from './pages/JobDetail.jsx';
 import More from './pages/More.jsx';
+import Shifts from './pages/Shifts.jsx';
 import Placeholder from './pages/Placeholder.jsx';
 
 export default function App() {
@@ -18,7 +19,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
-          <Route path="shifts" element={<Placeholder title="Shifts" stage={4} />} />
+          <Route path="shifts" element={<Shifts />} />
           <Route path="payslips" element={<Placeholder title="Payslips" stage={7} />} />
           <Route path="jobs" element={<Jobs />} />
           <Route path="jobs/new" element={<JobForm />} />

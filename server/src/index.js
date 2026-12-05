@@ -2,6 +2,10 @@ import { checkConfig } from './config.js';
 
 checkConfig();
 const { createApp } = await import('./app.js');
+const { startBankHolidayRefresh } = await import('./pay/index.js');
+
+// Keep GOV.UK bank holidays fresh in production; dev and tests use the bundled list.
+if (process.env.NODE_ENV === 'production') startBankHolidayRefresh();
 
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '0.0.0.0'; // 0.0.0.0 so your phone (and Render) can reach it

@@ -5,6 +5,8 @@ import { requireAuth } from '../middleware/security.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { todayUK, toDbDate, fromDbDate } from '../lib/dates.js';
 import { createJobSchema, updateJobSchema, jobSchema, addRateSchema } from '../schemas.js';
+import { EXTRA_FIELDS } from '../lib/payJobs.js';
+import { formatTime } from '../pay/index.js';
 
 export const jobsRouter = Router();
 jobsRouter.use(requireAuth);
@@ -35,6 +37,7 @@ function toDto(job, today = todayUK()) {
     taxCode: job.taxCode,
     pensionMethod: job.pensionMethod,
     pensionPercentBp: job.pensionPercentBp,
+    ...Object.fromEntries(EXTRA_FIELDS.map((k) => [k, job[k]])),
     currentRatePence: current?.ratePence ?? null,
     currentRateId: current?.id ?? null,
     rates,
@@ -60,11 +63,24 @@ async function findOwnJob(req) {
 jobsRouter.get('/', async (req, res) => {
   const jobs = await prisma.job.findMany({
     where: { userId: req.session.userId },
-    include: { payRates: true },
-    orderBy: [{ status: 'asc' }, { startDate: 'desc' }],
+    include: {
+      payRates: true,
+      // The latest shift gives the "usual" times to pre-fill the add-shift form.
+      shifts: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 1 },
+    },
+    // Oldest-added first when start dates tie, so the order (and the default job in forms) is stable.
+    orderBy: [{ status: 'asc' }, { startDate: 'desc' }, { createdAt: 'asc' }],
   });
   const today = todayUK();
-  res.json({ jobs: jobs.map((j) => toDto(j, today)) });
+  res.json({
+    jobs: jobs.map((j) => {
+      const last = j.shifts[0];
+      return {
+        ...toDto(j, today),
+        usualShift: last ? { start: formatTime(last.startMins), end: formatTime(last.endMins), breakMins: last.breakMins } : null,
+      };
+    }),
+  });
 });
 
 jobsRouter.post('/', async (req, res) => {

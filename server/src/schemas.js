@@ -10,6 +10,13 @@ export const isoDate = z.iso
 // Money is whole pence. 1271 = £12.71. Max £1,000/h.
 export const ratePence = z.int({ error: 'Rate must be whole pence' }).min(1).max(100_000);
 
+// Pay multipliers in basis points: 10000 = normal pay, 15000 = time and a half, up to triple.
+const multiplierBp = z.int().min(10_000, 'At least 1×').max(30_000, 'At most 3×');
+const minuteOfDay = z.int().min(0).max(1439);
+
+// "HH:mm", 00:00–23:59.
+export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 09:30');
+
 // ---------- auth ----------
 export const registerSchema = z.object({
   email: z.email().trim().toLowerCase().max(254),
@@ -45,7 +52,20 @@ const jobShape = {
   pensionMethod: z.enum(['NONE', 'RELIEF_AT_SOURCE', 'NET_PAY', 'SALARY_SACRIFICE']),
   // Basis points: 500 = 5%.
   pensionPercentBp: z.int().min(0).max(10_000),
+  // Optional extras (null = not used).
+  sundayMultiplierBp: multiplierBp.nullable(),
+  bankHolidayMultiplierBp: multiplierBp.nullable(),
+  nightMultiplierBp: multiplierBp.nullable(),
+  nightStartMins: minuteOfDay.nullable(),
+  nightEndMins: minuteOfDay.nullable(),
+  overtimeAfterMins: z.int().min(60).max(7 * 24 * 60).nullable(),
+  overtimeMultiplierBp: multiplierBp.nullable(),
 };
+
+const EXTRA_KEYS = [
+  'sundayMultiplierBp', 'bankHolidayMultiplierBp', 'nightMultiplierBp',
+  'nightStartMins', 'nightEndMins', 'overtimeAfterMins', 'overtimeMultiplierBp',
+];
 
 // Same rules plus defaults, for creating a job.
 const jobShapeWithDefaults = {
@@ -56,6 +76,7 @@ const jobShapeWithDefaults = {
   taxCode: jobShape.taxCode.default('1257L'),
   pensionMethod: jobShape.pensionMethod.default('NONE'),
   pensionPercentBp: jobShape.pensionPercentBp.default(0),
+  ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, jobShape[k].default(null)])),
 };
 
 function checkJob(job, ctx) {
@@ -71,6 +92,19 @@ function checkJob(job, ctx) {
   if (job.pensionMethod === 'NONE' && job.pensionPercentBp > 0) {
     ctx.addIssue({ code: 'custom', path: ['pensionPercentBp'], message: 'Pick a pension method first' });
   }
+  const nightTimes = job.nightStartMins != null || job.nightEndMins != null;
+  if (job.nightMultiplierBp && (job.nightStartMins == null || job.nightEndMins == null)) {
+    ctx.addIssue({ code: 'custom', path: ['nightStartMins'], message: 'Night pay needs a start and end time' });
+  }
+  if (nightTimes && !job.nightMultiplierBp) {
+    ctx.addIssue({ code: 'custom', path: ['nightMultiplierBp'], message: 'Set the night pay multiplier' });
+  }
+  if (job.nightStartMins != null && job.nightStartMins === job.nightEndMins) {
+    ctx.addIssue({ code: 'custom', path: ['nightEndMins'], message: 'Night hours start and end at the same time' });
+  }
+  if (!!job.overtimeAfterMins !== !!job.overtimeMultiplierBp) {
+    ctx.addIssue({ code: 'custom', path: ['overtimeMultiplierBp'], message: 'Overtime needs both the hours and the multiplier' });
+  }
 }
 
 // A whole job (e.g. stored job merged with a PATCH).
@@ -85,3 +119,29 @@ export const createJobSchema = z
 export const updateJobSchema = z.object(jobShape).partial().strict();
 
 export const addRateSchema = z.object({ ratePence, effectiveFrom: isoDate }).strict();
+
+// ---------- shifts ----------
+const shiftShape = {
+  jobId: z.string().min(1).max(40),
+  date: isoDate,
+  start: hhmm,
+  end: hhmm,
+  breakMins: z.int({ error: 'Break must be whole minutes' }).min(0).max(600).default(0),
+  notes: z.string().trim().max(500).nullable().default(null),
+};
+
+export const createShiftSchema = z.object(shiftShape).strict();
+export const updateShiftSchema = z
+  .object({ ...shiftShape, breakMins: shiftShape.breakMins.unwrap(), notes: shiftShape.notes.unwrap() })
+  .partial()
+  .strict();
+// Live estimate while filling in the form; ignoreId = the shift being edited.
+export const previewShiftSchema = z
+  .object({ ...shiftShape, notes: z.any().optional(), ignoreId: z.string().max(40).optional() })
+  .strict();
+
+export const rangeSchema = z
+  .object({ from: isoDate, to: isoDate })
+  .refine((r) => r.from <= r.to, { message: '"from" is after "to"', path: ['to'] });
+
+export const copyWeekSchema = z.object({ from: isoDate, to: isoDate }).strict();

@@ -14,7 +14,16 @@ test('register, log out, and log back in through the UI', async ({ page }) => {
 
   await page.goto('/more');
   await expect(page.getByRole('main').getByText(email)).toBeVisible();
+  // Logging out asks first; Cancel keeps you logged in.
   await page.getByRole('button', { name: 'Log out' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Log out of ShiftSync?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/more$/);
+
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await dialog.getByRole('button', { name: 'Yes, log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel('Email').fill(email);

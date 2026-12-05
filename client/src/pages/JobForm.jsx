@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { parsePoundsToPence, parsePercentToBp } from '../lib/money.js';
 import { FREQUENCIES, PENSION_METHODS, paydayOptions, todayISO } from '../lib/jobs.js';
 import { Field, ErrorBanner } from '../components/ui.jsx';
+import { PageLoader, Spinner } from '../components/Loader.jsx';
 
 const EMPTY = {
   employer: '',
@@ -48,7 +49,7 @@ export default function JobForm() {
   }, [id, isEdit]);
 
   if (!form) {
-    return error ? <ErrorBanner error={error} /> : <p className="text-sm text-slate-500">Loading…</p>;
+    return error ? <ErrorBanner error={error} /> : <PageLoader label="Loading job…" />;
   }
 
   const set = (k) => (e) => {
@@ -205,7 +206,13 @@ export default function JobForm() {
             <span />
           )}
           <button type="submit" className="btn-primary" disabled={busy}>
-            {busy ? 'Saving…' : 'Save job'}
+            {busy ? (
+              <>
+                <Spinner /> Saving…
+              </>
+            ) : (
+              'Save job'
+            )}
           </button>
         </div>
       </form>

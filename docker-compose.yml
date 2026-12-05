@@ -24,6 +24,7 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://shiftsync:shiftsync@db:5432/shiftsync
       SESSION_SECRET: local-docker-only-not-a-real-secret-0123456789
+      FILE_ENCRYPTION_KEY: bG9jYWwtZG9ja2VyLW9ubHktbm90LWEtcmVhbC1rZXk= # local only
       COOKIE_SECURE: 'false' # local http only; never set this on Render
     depends_on:
       db:

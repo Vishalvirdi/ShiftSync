@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Field, ErrorBanner } from '../components/ui.jsx';
 import AuthLayout from './AuthLayout.jsx';
+import { Spinner } from '../components/Loader.jsx';
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -41,7 +42,13 @@ export default function Login() {
           <input id="password" type="password" autoComplete="current-password" className="input" value={form.password} onChange={set('password')} required />
         </Field>
         <button type="submit" className="btn-primary w-full" disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
+          {busy ? (
+            <>
+              <Spinner /> Logging in…
+            </>
+          ) : (
+            'Log in'
+          )}
         </button>
       </form>
       <p className="text-center text-sm text-slate-500">

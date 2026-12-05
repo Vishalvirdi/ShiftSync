@@ -4,6 +4,7 @@ import { useApi } from '../lib/useApi.js';
 import { formatPence } from '../lib/money.js';
 import { jobColor, frequencyLabel, formatMonthYear } from '../lib/jobs.js';
 import { JobDot, ErrorBanner } from '../components/ui.jsx';
+import { PageLoader } from '../components/Loader.jsx';
 
 export default function Jobs() {
   const { data, error, loading } = useApi('/jobs');
@@ -21,7 +22,7 @@ export default function Jobs() {
       </header>
 
       <ErrorBanner error={error} />
-      {loading && <p className="text-sm text-slate-500">Loading…</p>}
+      {loading && <PageLoader label="Loading your jobs…" />}
 
       {!loading && !error && jobs.length === 0 && (
         <section className="card flex flex-col items-center px-6 py-10 text-center">

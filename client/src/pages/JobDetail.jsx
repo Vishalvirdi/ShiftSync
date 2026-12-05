@@ -8,6 +8,7 @@ import {
   jobColor, frequencyLabel, arrearsLabel, paydayLabel, pensionLabel, formatMonthYear, formatDate, todayISO,
 } from '../lib/jobs.js';
 import { JobDot, Badge, Field, ErrorBanner } from '../components/ui.jsx';
+import { PageLoader, Spinner } from '../components/Loader.jsx';
 
 const TABS = ['Details', 'Pay rates', 'Tasks'];
 
@@ -16,7 +17,7 @@ export default function JobDetail() {
   const { data, error, loading, setData } = useApi(`/jobs/${id}`);
   const [tab, setTab] = useState('Pay rates');
 
-  if (loading) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (loading) return <PageLoader label="Loading job…" />;
   if (error) return <ErrorBanner error={error.status === 404 ? { message: 'Job not found' } : error} />;
   const { job } = data;
 
@@ -177,7 +178,13 @@ function PayRates({ job, onChange }) {
               Cancel
             </button>
             <button type="submit" className="btn-primary" disabled={busy}>
-              {busy ? 'Saving…' : 'Save rate'}
+              {busy ? (
+                <>
+                  <Spinner /> Saving…
+                </>
+              ) : (
+                'Save rate'
+              )}
             </button>
           </div>
         </form>

@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // argon2 hashing is slow on purpose; give UI checks room on a busy PC or CI runner.
+  expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // Browsers send Origin on POST; API tests must too, or the CSRF check rejects them.

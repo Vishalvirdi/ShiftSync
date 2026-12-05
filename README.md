@@ -33,6 +33,23 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 Money is whole pence (`1271` = £12.71), dates are `YYYY-MM-DD`, and pension % is basis points (`500` = 5%).
 Change requests must send JSON and an `Origin` header from this site.
 
+## CI and deploy
+
+Every push runs [.github/workflows/ci.yml](.github/workflows/ci.yml): Playwright against a Postgres service, plus a Docker build.
+On `main`, once both pass, it calls the Render deploy hook. Render then builds the Dockerfile, runs `prisma migrate deploy`, and starts the app.
+
+| Piece | Where |
+|---|---|
+| App | Render Free web service (Docker), health check `/api/health` |
+| Database | Neon Free, Postgres 17, direct (not pooled) connection string |
+| Secrets | Render environment variables; `RENDER_DEPLOY_HOOK_URL` in GitHub Actions secrets |
+
+Render environment variables: `NODE_ENV=production`, `DATABASE_URL` (Neon, with `sslmode=require`), `SESSION_SECRET` and `FILE_ENCRYPTION_KEY` (from `npm run secrets`).
+The app refuses to start in production if a secret is missing or too short.
+Keep a copy of `FILE_ENCRYPTION_KEY` in your password manager: without it, stored payslips can't be decrypted.
+
+Render Free sleeps after 15 minutes without traffic, so the first visit after that takes about a minute.
+
 ## Layout
 
 ```
@@ -48,4 +65,4 @@ docs/     LEARNINGS.md
 Browsers only install a PWA from HTTPS or from `localhost`, so a plain `http://192.168.x.x` address won't offer "Install".
 On Android, plug the phone in by USB, open `chrome://inspect` on the PC, and add a port forward from `3000` to `localhost:3000`.
 Then run `npm run build && npm start` and open `localhost:3000` in Chrome on the phone. Use Add to Home screen.
-After Stage 3 the Render URL is HTTPS, so it installs directly.
+The Render URL is HTTPS, so on the live app Chrome offers "Install app" (Android) and Safari offers Add to Home Screen (iPhone).

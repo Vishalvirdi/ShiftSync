@@ -37,3 +37,14 @@ export const formatMultiplier = (bp) => `×${bp / 10_000}`;
 // Whole pounds for big totals: 489012 -> "£4,890".
 const gbpWhole = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
 export const formatPenceWhole = (pence) => (pence == null ? '—' : gbpWhole.format(Math.round(pence / 100)));
+
+// Payslip amounts: "5,212.40", "£381.3", "0" -> pence (up to £9,999,999.99). "" -> null. Invalid -> undefined.
+export function parseAmountToPence(input) {
+  const s = String(input ?? '').trim().replace(/^£/, '').replace(/,/g, '');
+  if (s === '') return null;
+  const m = s.match(/^(\d{1,7})(?:\.(\d{1,2}))?$/);
+  if (!m) return undefined;
+  return Number(m[1]) * 100 + Number((m[2] || '0').padEnd(2, '0'));
+}
+// 38130 -> "381.30" for an input box.
+export const penceToInput = (pence) => (pence == null ? '' : (pence / 100).toFixed(2));

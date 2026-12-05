@@ -45,6 +45,7 @@ model User {
   createdAt    DateTime @default(now())
   jobs         Job[]
   icsToken     IcsToken?
+  payslips     Payslip[]
 }
 
 model Job {
@@ -79,6 +80,7 @@ model Job {
   updatedAt        DateTime      @updatedAt
   payRates         PayRate[]
   shifts           Shift[]
+  payslips         Payslip[]
 
   @@index([userId])
 }
@@ -131,4 +133,53 @@ model Session {
 
   @@index([expire])
   @@map("session")
+}
+
+enum PayslipStatus {
+  DRAFT // read, waiting for you to check and confirm
+  CONFIRMED
+}
+
+// One uploaded payslip. The file is AES-256-GCM encrypted (fresh random IV each time);
+// money in pence, hours in minutes. Figures stay null until read or typed in.
+model Payslip {
+  id                   String        @id @default(cuid())
+  userId               String
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId                String
+  job                  Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  status               PayslipStatus @default(DRAFT)
+
+  fileName             String
+  mimeType             String
+  fileSize             Int
+  fileData             Bytes
+  fileIv               Bytes
+  fileTag              Bytes
+  keyVersion           Int           @default(1)
+
+  payDate              DateTime?     @db.Date
+  periodStart          DateTime?     @db.Date
+  periodEnd            DateTime?     @db.Date
+  paidMinutes          Int?
+  grossPence           Int?
+  taxPence             Int?
+  niPence              Int?
+  pensionPence         Int?
+  employerPensionPence Int?
+  otherDeductionsPence Int?
+  netPence             Int?
+  ytdGrossPence        Int?
+  ytdTaxPence          Int?
+  ytdNiPence           Int?
+  // Where each figure was found on the payslip: { grossPence: "Gross pay 381.30", ... }
+  quotes               Json          @default("{}")
+  readBy               String        // gemini | fake | none
+  readError            String?
+
+  createdAt            DateTime      @default(now())
+  confirmedAt          DateTime?
+
+  @@index([userId, payDate])
+  @@index([jobId])
 }

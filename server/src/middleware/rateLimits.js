@@ -21,3 +21,13 @@ export const registerLimiter = rateLimit({
   legacyHeaders: false,
   handler: tooMany,
 });
+
+// Payslip uploads per account per hour (each one may call the AI). Tests raise it with UPLOAD_LIMIT.
+export const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: Number(process.env.UPLOAD_LIMIT) || 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.session?.userId || ipKeyGenerator(req.ip),
+  handler: (_req, res) => res.status(429).json({ error: 'Too many uploads. Try again in an hour.' }),
+});

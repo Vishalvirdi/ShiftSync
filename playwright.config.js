@@ -23,6 +23,6 @@ export default defineConfig({
     url: `${baseURL}/api/health`,
     env: { PORT: String(PORT), NODE_ENV: 'test', REGISTER_LIMIT: '10000' },
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 240_000,
   },
 });

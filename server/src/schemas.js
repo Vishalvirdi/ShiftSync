@@ -147,3 +147,25 @@ export const rangeSchema = z
   .refine((r) => r.from <= r.to, { message: '"from" is after "to"', path: ['to'] });
 
 export const copyWeekSchema = z.object({ from: isoDate, to: isoDate }).strict();
+
+// ---------- payslips ----------
+const pence = z.int({ error: 'Use whole pence' }).min(0).max(100_000_000).nullable();
+export const PAYSLIP_FIGURES = [
+  'paidMinutes', 'grossPence', 'taxPence', 'niPence', 'pensionPence', 'employerPensionPence',
+  'otherDeductionsPence', 'netPence', 'ytdGrossPence', 'ytdTaxPence', 'ytdNiPence',
+];
+export const PAYSLIP_DATES = ['payDate', 'periodStart', 'periodEnd'];
+
+export const updatePayslipSchema = z
+  .object({
+    jobId: z.string().min(1).max(40),
+    ...Object.fromEntries(PAYSLIP_DATES.map((k) => [k, isoDate.nullable()])),
+    ...Object.fromEntries(PAYSLIP_FIGURES.map((k) => [k, k === 'paidMinutes' ? z.int().min(0).max(744 * 60).nullable() : pence])),
+  })
+  .partial()
+  .strict();
+
+export const payslipListSchema = z.object({
+  jobId: z.string().max(40).optional(),
+  taxYear: z.string().regex(/^\d{4}$/, 'Use the starting year, e.g. 2026').optional(),
+});

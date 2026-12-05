@@ -37,6 +37,11 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | GET | /api/dashboard?period&date | week, month or taxyear "so far" as of date: totals, take-home estimate, paydays, minimum wage warnings, charts |
 | PATCH | /api/auth/me | settings: weekStartDay (0 = Sunday … 6 = Saturday) |
 | GET, POST, DELETE | /api/calendar | calendar feed status; POST makes a new link (the old one stops working); DELETE turns it off |
+| GET | /api/payslips?jobId&taxYear | your payslips (no file bytes), each with its adds-up check and shifts comparison |
+| POST | /api/payslips | multipart: `jobId` + `file` (PDF/JPEG/PNG by first bytes, max 5 MB). Reads it and saves an encrypted DRAFT |
+| GET, PATCH, DELETE | /api/payslips/:id | PATCH fixes figures (pence, minutes, ISO dates) |
+| POST | /api/payslips/:id/confirm | needs pay date, period, gross and net |
+| GET | /api/payslips/:id/file | the original file, decrypted for its owner (`?inline=1` to view) |
 | GET | /ics/:token.ics | no login: the token is the key. Shifts from 30 days ago to 180 days ahead. Only a SHA-256 hash of the token is stored |
 
 ## Pay rules (server/src/pay)
@@ -63,6 +68,15 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 
 Money is whole pence (`1271` = £12.71), dates are `YYYY-MM-DD`, and pension % is basis points (`500` = 5%).
 Change requests must send JSON and an `Origin` header from this site.
+
+## Payslips (server/src/payslips, server/src/ai)
+
+- Upload: multer in memory, 5 MB, type from the first bytes. Photos are turned upright, shrunk to 2000 px and re-saved without metadata (sharp).
+- PDF text is extracted (unpdf) and the NI number and employer PAYE / Accounts Office references are blanked out before the AI sees it. Photos and scanned PDFs are read as pictures, so use made-up payslips on Gemini's free tier.
+- The AI (`AI_MODE=gemini` with `GEMINI_API_KEY`, model `GEMINI_MODEL`, default gemini-2.5-flash) only copies figures and quotes as text, with no tools. Zod checks its answer and code turns text into pence, minutes and dates. `AI_MODE=fake` is a predictable reader for tests; with no key, you type the figures in.
+- Code checks gross − (tax + NI + pension + other) = net to the penny, and compares hours and gross with your logged shifts for the period (flagged over £1). No period printed: it's worked out from the pay date, pay cycle and arrears.
+- The original file is stored AES-256-GCM encrypted (fresh 12-byte IV, auth tag, owner id as extra data) in Postgres and decrypted only for its owner's download. Lose `FILE_ENCRYPTION_KEY` and the files can't be read.
+- Nothing counts until you confirm; unconfirmed drafts are deleted after 7 days.
 
 ## CI and deploy
 

@@ -1,5 +1,5 @@
 import { prisma } from '../db.js';
-import { toDbDate, fromDbDate } from './dates.js';
+import { toDbDate, fromDbDate, jobStatus } from './dates.js';
 import { toPayJob } from './payJobs.js';
 import { parseTime, formatTime, weekStart, isNightShift, payShifts, bankHolidays } from '../pay/index.js';
 
@@ -29,7 +29,7 @@ export async function userJobs(userId) {
   const jobs = await prisma.job.findMany({
     where: { userId },
     include: { payRates: true },
-    orderBy: [{ status: 'asc' }, { startDate: 'desc' }, { createdAt: 'asc' }],
+    orderBy: [{ startDate: 'desc' }, { createdAt: 'asc' }],
   });
   return new Map(
     jobs.map((j) => [
@@ -38,7 +38,7 @@ export async function userJobs(userId) {
         ...toPayJob(j),
         employer: j.employer,
         colorIndex: j.colorIndex,
-        status: j.status,
+        status: jobStatus(fromDbDate(j.endDate)),
         payFrequency: j.payFrequency,
         paydayRule: j.paydayRule,
         arrearsPeriods: j.arrearsPeriods,

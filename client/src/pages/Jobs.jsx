@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import { Plus, BriefcaseBusiness } from 'lucide-react';
 import { useApi } from '../lib/useApi.js';
-import { formatPence } from '../lib/money.js';
+import { formatPence, formatPenceWhole } from '../lib/money.js';
+import { formatHours } from '../lib/time.js';
 import { jobColor, frequencyLabel, formatMonthYear } from '../lib/jobs.js';
 import { JobDot, ErrorBanner } from '../components/ui.jsx';
 import { PageLoader } from '../components/Loader.jsx';
@@ -58,7 +59,7 @@ export default function Jobs() {
                     Edit
                   </Link>
                 </div>
-                <dl className="grid grid-cols-2 gap-2 text-sm">
+                <dl className="grid grid-cols-3 gap-2 text-sm">
                   <div>
                     <dt className="text-xs text-slate-500">Rate</dt>
                     <dd className="font-semibold">{formatPence(job.currentRatePence)}/h</dd>
@@ -67,7 +68,14 @@ export default function Jobs() {
                     <dt className="text-xs text-slate-500">Pay cycle</dt>
                     <dd className="font-semibold">{frequencyLabel(job.payFrequency)}</dd>
                   </div>
+                  <div>
+                    <dt className="text-xs text-slate-500">This month</dt>
+                    <dd className="font-semibold">{formatHours(job.stats.thisMonthMinutes)}</dd>
+                  </div>
                 </dl>
+                <p className="border-t border-outline pt-2 text-xs text-slate-500" data-testid="job-totals">
+                  <JobTotals stats={job.stats} />
+                </p>
               </article>
             ))}
           </div>
@@ -80,13 +88,16 @@ export default function Jobs() {
           <ol className="space-y-3 border-l-2 border-outline pl-4">
             {past.map((job) => (
               <li key={job.id} className="relative">
-                <span className="absolute top-5 -left-[1.4rem] size-2.5 rounded-full bg-job-kingsway" />
+                <span className="absolute top-5 -left-[1.4rem] size-2.5 rounded-full ring-2 ring-surface" style={{ backgroundColor: jobColor(job) }} />
                 <Link to={`/jobs/${job.id}`} className="card block">
                   <h3 className="font-semibold">
                     {job.employer} – {job.title}
                   </h3>
                   <p className="text-sm text-slate-500">
                     {formatMonthYear(job.startDate)} – {formatMonthYear(job.endDate)}
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-slate-700" data-testid="job-totals">
+                    <JobTotals stats={job.stats} />
                   </p>
                 </Link>
               </li>
@@ -96,4 +107,10 @@ export default function Jobs() {
       )}
     </div>
   );
+}
+
+// "412 h · £4,890 earned · avg £11.87/h", worked so far (planned shifts don't count).
+function JobTotals({ stats }) {
+  if (!stats?.shiftCount) return 'No shifts logged yet';
+  return `${formatHours(stats.minutes)} · ${formatPenceWhole(stats.grossPence)} earned · avg ${formatPence(stats.avgRatePence)}/h`;
 }

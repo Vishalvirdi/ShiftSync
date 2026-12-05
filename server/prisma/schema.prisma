@@ -44,6 +44,7 @@ model User {
   weekStartDay Int      @default(1)
   createdAt    DateTime @default(now())
   jobs         Job[]
+  icsToken     IcsToken?
 }
 
 model Job {
@@ -110,6 +111,16 @@ model Shift {
   updatedAt DateTime    @updatedAt
 
   @@index([jobId, date])
+}
+
+// Private calendar feed link. Only a SHA-256 hash of the token is stored, so the link
+// can't be read back from the database; "Get a new link" replaces it (the old one stops working).
+model IcsToken {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  createdAt DateTime @default(now())
 }
 
 // express-session store (connect-pg-simple). Owned by Prisma so migrations create it.

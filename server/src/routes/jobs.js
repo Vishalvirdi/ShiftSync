@@ -3,7 +3,8 @@ import { prisma } from '../db.js';
 import { parse } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/security.js';
 import { HttpError, notFound } from '../lib/errors.js';
-import { todayUK, toDbDate, fromDbDate } from '../lib/dates.js';
+import { todayUK, toDbDate, fromDbDate, jobStatus } from '../lib/dates.js';
+import { jobStats, EMPTY_STATS } from '../lib/jobStats.js';
 import { createJobSchema, updateJobSchema, jobSchema, addRateSchema } from '../schemas.js';
 import { EXTRA_FIELDS } from '../lib/payJobs.js';
 import { formatTime } from '../pay/index.js';
@@ -13,8 +14,7 @@ jobsRouter.use(requireAuth);
 
 const DATE_FIELDS = ['startDate', 'endDate'];
 
-// A job has ended once its end date is in the past (the last day itself is still CURRENT).
-const statusFor = (endDate, today = todayUK()) => (endDate && endDate < today ? 'PAST' : 'CURRENT');
+const statusFor = jobStatus;
 
 function toDto(job, today = todayUK()) {
   const rates = [...job.payRates]
@@ -30,7 +30,7 @@ function toDto(job, today = todayUK()) {
     colorIndex: job.colorIndex,
     startDate: fromDbDate(job.startDate),
     endDate: fromDbDate(job.endDate),
-    status: job.status,
+    status: statusFor(fromDbDate(job.endDate), today),
     payFrequency: job.payFrequency,
     paydayRule: job.paydayRule,
     arrearsPeriods: job.arrearsPeriods,
@@ -69,18 +69,22 @@ jobsRouter.get('/', async (req, res) => {
       shifts: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 1 },
     },
     // Oldest-added first when start dates tie, so the order (and the default job in forms) is stable.
-    orderBy: [{ status: 'asc' }, { startDate: 'desc' }, { createdAt: 'asc' }],
+    orderBy: [{ startDate: 'desc' }, { createdAt: 'asc' }],
   });
   const today = todayUK();
-  res.json({
-    jobs: jobs.map((j) => {
-      const last = j.shifts[0];
-      return {
-        ...toDto(j, today),
-        usualShift: last ? { start: formatTime(last.startMins), end: formatTime(last.endMins), breakMins: last.breakMins } : null,
-      };
-    }),
+  const earliest = jobs.map((j) => fromDbDate(j.startDate)).sort()[0];
+  const stats = await jobStats(req.session.userId, earliest, today);
+  const list = jobs.map((j) => {
+    const last = j.shifts[0];
+    return {
+      ...toDto(j, today),
+      stats: stats.get(j.id) ?? EMPTY_STATS,
+      usualShift: last ? { start: formatTime(last.startMins), end: formatTime(last.endMins), breakMins: last.breakMins } : null,
+    };
   });
+  // Current jobs first (status is worked out from today's date, so sort here, not in SQL).
+  list.sort((a, b) => (a.status === b.status ? 0 : a.status === 'CURRENT' ? -1 : 1));
+  res.json({ jobs: list });
 });
 
 jobsRouter.post('/', async (req, res) => {
@@ -102,7 +106,9 @@ jobsRouter.post('/', async (req, res) => {
 });
 
 jobsRouter.get('/:id', async (req, res) => {
-  res.json({ job: toDto(await findOwnJob(req)) });
+  const job = await findOwnJob(req);
+  const stats = await jobStats(req.session.userId, fromDbDate(job.startDate));
+  res.json({ job: { ...toDto(job), stats: stats.get(job.id) ?? EMPTY_STATS } });
 });
 
 jobsRouter.patch('/:id', async (req, res) => {
@@ -117,6 +123,21 @@ jobsRouter.patch('/:id', async (req, res) => {
   if (firstRate && merged.startDate > firstRate.effectiveFrom) {
     throw new HttpError(400, 'Invalid request', [
       { path: 'startDate', message: `Start date can't be after the first pay rate (${firstRate.effectiveFrom})` },
+    ]);
+  }
+
+  // Shifts must stay inside the job's dates, so it can't end before its last shift (or start after its first).
+  const bounds = await prisma.shift.aggregate({ where: { jobId: job.id }, _min: { date: true }, _max: { date: true } });
+  const firstShift = fromDbDate(bounds._min.date);
+  const lastShift = fromDbDate(bounds._max.date);
+  if (merged.endDate && lastShift && merged.endDate < lastShift) {
+    throw new HttpError(400, 'Invalid request', [
+      { path: 'endDate', message: `You have a shift on ${lastShift}. Delete it, or end the job on or after that date.` },
+    ]);
+  }
+  if (firstShift && merged.startDate > firstShift) {
+    throw new HttpError(400, 'Invalid request', [
+      { path: 'startDate', message: `You have a shift on ${firstShift}, before this start date.` },
     ]);
   }
 

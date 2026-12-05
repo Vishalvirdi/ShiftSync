@@ -12,3 +12,7 @@ export function toDbDate(iso) {
 export function fromDbDate(date) {
   return date ? date.toISOString().slice(0, 10) : null;
 }
+
+// A job has ended once its end date is in the past (the last day itself is still CURRENT).
+// Worked out on read, so a job with a future end date becomes PAST by itself.
+export const jobStatus = (endDateIso, today = todayUK()) => (endDateIso && endDateIso < today ? 'PAST' : 'CURRENT');

@@ -3,12 +3,8 @@ import { prisma } from '../db.js';
 import { parse } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/security.js';
 import { HttpError, notFound } from '../lib/errors.js';
-import { toDbDate, fromDbDate } from '../lib/dates.js';
-import { toPayJob } from '../lib/payJobs.js';
-import {
-  ShiftError, parseTime, formatTime, addDays, daysBetween, weekStart, isNightShift, shiftMinutes,
-  payShifts, shiftInterval, bankHolidays,
-} from '../pay/index.js';
+import { fromDb, toDb, userJobs, userShifts, shiftsWithPay } from '../lib/shiftData.js';
+import { ShiftError, addDays, daysBetween, weekStartOn, shiftMinutes, shiftInterval } from '../pay/index.js';
 import { createShiftSchema, updateShiftSchema, previewShiftSchema, rangeSchema, copyWeekSchema } from '../schemas.js';
 
 export const shiftsRouter = Router();
@@ -18,54 +14,12 @@ const MAX_RANGE_DAYS = 400;
 
 // ---------- helpers ----------
 
-const fromDb = (s) => ({
-  id: s.id,
-  jobId: s.jobId,
-  date: fromDbDate(s.date),
-  start: formatTime(s.startMins),
-  end: formatTime(s.endMins),
-  breakMins: s.breakMins,
-  notes: s.notes,
-  source: s.source,
-});
-
-const toDb = (s) => ({
-  ...(s.jobId !== undefined && { jobId: s.jobId }),
-  ...(s.date !== undefined && { date: toDbDate(s.date) }),
-  ...(s.start !== undefined && { startMins: parseTime(s.start) }),
-  ...(s.end !== undefined && { endMins: parseTime(s.end) }),
-  ...(s.breakMins !== undefined && { breakMins: s.breakMins }),
-  ...(s.notes !== undefined && { notes: s.notes || null }),
-});
-
 // Turn a pay-rule problem into a 400 on the right field.
 function badShift(err) {
   if (err instanceof ShiftError) {
     return new HttpError(400, 'Invalid request', [{ path: err.field === 'time' ? 'start' : err.field, message: err.message }]);
   }
   return err;
-}
-
-async function userJobs(userId) {
-  const jobs = await prisma.job.findMany({ where: { userId }, include: { payRates: true } });
-  return new Map(jobs.map((j) => [j.id, { ...toPayJob(j), employer: j.employer }]));
-}
-
-// The user's shifts with dates in [from, to].
-async function userShifts(userId, from, to) {
-  const rows = await prisma.shift.findMany({
-    where: { job: { userId }, date: { gte: toDbDate(from), lte: toDbDate(to) } },
-    orderBy: [{ date: 'asc' }, { startMins: 'asc' }],
-  });
-  return rows.map(fromDb);
-}
-
-// Shifts in [from, to] with pay. Loads from the Monday before `from`, so weekly overtime is right.
-async function shiftsWithPay(userId, from, to, extra = []) {
-  const [jobs, loaded] = await Promise.all([userJobs(userId), userShifts(userId, weekStart(from), to)]);
-  const all = [...loaded.filter((s) => !extra.some((e) => e.id === s.id)), ...extra];
-  const pay = payShifts(all, jobs, bankHolidays());
-  return { jobs, shifts: all.map((s) => ({ ...s, ...pay.get(s.id), nightShift: isNightShift(s) })) };
 }
 
 // The job must be the user's, and the shift must fall inside the job's dates.
@@ -166,8 +120,9 @@ shiftsRouter.post('/', async (req, res) => {
 // Shifts that would overlap, or fall outside a job's dates, are skipped.
 shiftsRouter.post('/copy-week', async (req, res) => {
   const body = parse(copyWeekSchema, req.body);
-  const from = weekStart(body.from);
-  const to = weekStart(body.to);
+  const user = await prisma.user.findUnique({ where: { id: req.session.userId }, select: { weekStartDay: true } });
+  const from = weekStartOn(body.from, user.weekStartDay);
+  const to = weekStartOn(body.to, user.weekStartDay);
   if (from === to) throw new HttpError(400, 'Pick a different week to copy into');
 
   const userId = req.session.userId;

@@ -1,12 +1,8 @@
-// Job colours from the design, handed out in order (job.colorIndex).
-export const JOB_COLORS = [
-  'var(--color-job-cafe-rosa)',
-  'var(--color-job-freshmart)',
-  'var(--color-job-kingsway)',
-  'var(--color-pension-relief)',
-  'var(--color-primary)',
-];
-export const jobColor = (job) => JOB_COLORS[(job?.colorIndex ?? 0) % JOB_COLORS.length];
+// Job colours, handed out in order (job.colorIndex) and used for dots and chart series alike.
+// Validated as a categorical palette (dataviz validator, light surface): teal, orange, indigo, amber.
+// Slate (the design's past-job grey) reads as grey in charts, so it is only used for the past-jobs timeline.
+export const JOB_HEX = ['#0D9488', '#EA580C', '#4338CA', '#D97706'];
+export const jobColor = (job) => JOB_HEX[(job?.colorIndex ?? 0) % JOB_HEX.length];
 
 export const FREQUENCIES = [
   ['WEEKLY', 'Weekly'],

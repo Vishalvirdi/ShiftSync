@@ -34,6 +34,8 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | GET, PATCH, DELETE | /api/shifts/:id | |
 | POST | /api/shifts/preview | live estimate; saves nothing |
 | POST | /api/shifts/copy-week | from, to (any day in each week); skips clashes |
+| GET | /api/dashboard?period&date | week, month or taxyear "so far" as of date: totals, take-home estimate, paydays, minimum wage warnings, charts |
+| PATCH | /api/auth/me | settings: weekStartDay (0 = Sunday … 6 = Saturday) |
 
 ## Pay rules (server/src/pay)
 
@@ -45,6 +47,17 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 - The unpaid break is taken from the middle of the shift.
 - Gross per shift = minutes × rate × multiplier ÷ 60, rounded once to the nearest penny. Pay is worked out on read and never stored.
 - Shifts can't overlap, even across jobs.
+
+## Estimates (server/src/pay, rates in rates-2026-27.js)
+
+- Take-home is worked out per job and per pay period (each job's own tax code and NI), and always labelled an estimate.
+- Tax: 1257L-style codes (number × 10 + 9 a year), BR, D0, D1, 0T and NT; W1/M1 and Welsh C codes are fine. K and Scottish codes say "can't estimate".
+- NI: 8% between the primary threshold and the upper earnings limit, 2% above. It is per job, never pooled.
+- Pension: % of qualifying earnings. Relief at source takes 80% from pay; net pay comes off before tax; salary sacrifice before tax and NI.
+- Pay periods: weekly Mon–Sun; fortnightly and 4-weekly from the job's start week; monthly by calendar month.
+  Payday moves to the working day before a weekend or bank holiday. Arrears push it N periods later.
+- Minimum wage: by age (from birth month and year) on each shift's date, with the rates from each 1 April.
+- Update rates every April: copy rates-2026-27.js to the new year and change the numbers.
 
 Money is whole pence (`1271` = £12.71), dates are `YYYY-MM-DD`, and pension % is basis points (`500` = 5%).
 Change requests must send JSON and an `Origin` header from this site.

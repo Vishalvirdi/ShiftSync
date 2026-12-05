@@ -8,6 +8,7 @@ import { HttpError } from './lib/errors.js';
 import { authRouter } from './routes/auth.js';
 import { jobsRouter } from './routes/jobs.js';
 import { shiftsRouter } from './routes/shifts.js';
+import { dashboardRouter } from './routes/dashboard.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
@@ -35,6 +36,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/jobs', jobsRouter);
   app.use('/api/shifts', shiftsRouter);
+  app.use('/api/dashboard', dashboardRouter);
 
   // Unknown API routes are JSON 404s, never the SPA page.
   app.use('/api', (_req, res) => {

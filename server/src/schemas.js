@@ -25,6 +25,8 @@ export const registerSchema = z.object({
   birthYear: z.int().min(1900).max(thisYear - 13),
 });
 
+export const settingsSchema = z.object({ weekStartDay: z.int().min(0).max(6) }).strict();
+
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().max(254),
   password: z.string().max(200),

@@ -40,6 +40,8 @@ model User {
   // Only month and year: enough for the minimum wage age band.
   birthMonth   Int
   birthYear    Int
+  // First day of the week for weekly totals and the shifts view: 0 = Sunday, 1 = Monday ...
+  weekStartDay Int      @default(1)
   createdAt    DateTime @default(now())
   jobs         Job[]
 }

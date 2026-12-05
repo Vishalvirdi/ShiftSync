@@ -6,7 +6,7 @@ import { loginLimiter, registerLimiter } from '../middleware/rateLimits.js';
 import { requireAuth } from '../middleware/security.js';
 import { startSession } from '../session.js';
 import { HttpError } from '../lib/errors.js';
-import { registerSchema, loginSchema } from '../schemas.js';
+import { registerSchema, loginSchema, settingsSchema } from '../schemas.js';
 
 export const authRouter = Router();
 
@@ -18,6 +18,7 @@ const publicUser = (u) => ({
   email: u.email,
   birthMonth: u.birthMonth,
   birthYear: u.birthYear,
+  weekStartDay: u.weekStartDay,
 });
 
 authRouter.post('/register', registerLimiter, async (req, res) => {
@@ -60,4 +61,11 @@ authRouter.get('/me', requireAuth, async (req, res) => {
   if (!user) throw new HttpError(401, 'Please log in');
   const activeJobs = await prisma.job.count({ where: { userId: user.id, status: 'CURRENT' } });
   res.json({ user: { ...publicUser(user), activeJobs } });
+});
+
+// Settings: week start day for weekly totals and the shifts view.
+authRouter.patch('/me', requireAuth, async (req, res) => {
+  const data = parse(settingsSchema, req.body);
+  const user = await prisma.user.update({ where: { id: req.session.userId }, data });
+  res.json({ user: publicUser(user) });
 });

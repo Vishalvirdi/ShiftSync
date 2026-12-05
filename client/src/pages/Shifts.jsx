@@ -10,11 +10,14 @@ import { JobDot, ErrorBanner } from '../components/ui.jsx';
 import { PageLoader } from '../components/Loader.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useShiftSheet } from '../shifts/ShiftSheetContext.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function Shifts() {
   const [params, setParams] = useSearchParams();
-  const thisWeek = weekStart(todayISO());
-  const monday = weekStart(params.get('week') || thisWeek);
+  const { user } = useAuth();
+  const startDay = user.weekStartDay ?? 1;
+  const thisWeek = weekStart(todayISO(), startDay);
+  const monday = weekStart(params.get('week') || thisWeek, startDay); // first day of the shown week
   const sunday = addDays(monday, 6);
   const goTo = (w) => setParams(w === thisWeek ? {} : { week: w });
 

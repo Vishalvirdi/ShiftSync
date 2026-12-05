@@ -5,7 +5,8 @@ const fromMs = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 export const addDays = (iso, n) => fromMs(toMs(iso) + n * DAY);
 export const weekday = (iso) => new Date(toMs(iso)).getUTCDay();
-export const weekStart = (iso) => addDays(iso, -((weekday(iso) + 6) % 7)); // Monday
+// First day of the week containing iso; startDay 0 = Sunday, 1 = Monday (default) ...
+export const weekStart = (iso, startDay = 1) => addDays(iso, -((weekday(iso) - startDay + 7) % 7));
 
 const fmt = (opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...opts });
 const dayMonth = fmt({ day: 'numeric', month: 'short' });
@@ -33,3 +34,10 @@ export function formatHours(minutes) {
 }
 
 export const isNight = (start, end) => !!start && !!end && end <= start;
+
+const monthLong = fmt({ month: 'long' });
+const monthShort = fmt({ month: 'short' });
+export const formatMonth = (iso) => monthLong.format(new Date(toMs(iso))); // "December"
+export const formatMonthShort = (yyyymm) => monthShort.format(new Date(toMs(`${yyyymm}-01`))); // "Dec"
+export const formatDayMonth = (iso) => dayMonth.format(new Date(toMs(iso))); // "19 Oct"
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

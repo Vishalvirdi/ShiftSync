@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarCheck, Plus, TriangleAlert, Banknote, Info } from 'lucide-react';
+import { CalendarCheck, Plus, TriangleAlert, Banknote, Info, BellRing } from 'lucide-react';
 import { useApi } from '../lib/useApi.js';
 import { formatPence } from '../lib/money.js';
 import { jobColor, todayISO } from '../lib/jobs.js';
@@ -31,6 +31,7 @@ export default function Home() {
   const [params, setParams] = useSearchParams();
   const period = PERIODS.some(([k]) => k === params.get('period')) ? params.get('period') : 'month';
   const { data, error, loading, reload } = useApi(`/dashboard?period=${period}&date=${todayISO()}`);
+  const pension = useApi('/pension/reminders');
   const { openAdd, changes } = useShiftSheet();
 
   useEffect(() => {
@@ -64,6 +65,19 @@ export default function Home() {
 
       <ErrorBanner error={error} />
       {loading && !data && <PageLoader label="Adding up your pay…" />}
+
+      {pension.data?.reminders.map((r) => (
+        <div key={r.jobId} role="note" aria-label="Pension reminder" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-warning p-4 text-sm text-amber-800">
+          <BellRing size={18} className="shrink-0" />
+          <p className="min-w-0 flex-1">
+            Time to update your {r.provider} pot value ({r.employer})
+            {r.lastPot ? `: last one was ${formatPence(r.lastPot.valuePence)}.` : '.'}
+          </p>
+          <Link to="/pension" className="btn-secondary bg-white px-3 py-1.5 text-xs">
+            Update
+          </Link>
+        </div>
+      ))}
 
       {data && !data.hasAnyShifts && (
         <section className="card flex flex-col items-center px-6 py-10 text-center">

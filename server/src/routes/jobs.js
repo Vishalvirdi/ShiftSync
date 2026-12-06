@@ -8,6 +8,7 @@ import { jobStats, EMPTY_STATS } from '../lib/jobStats.js';
 import { createJobSchema, updateJobSchema, jobSchema, addRateSchema } from '../schemas.js';
 import { EXTRA_FIELDS } from '../lib/payJobs.js';
 import { formatTime } from '../pay/index.js';
+import { syncJobContributions } from '../pension/sync.js';
 
 export const jobsRouter = Router();
 jobsRouter.use(requireAuth);
@@ -146,6 +147,7 @@ jobsRouter.patch('/:id', async (req, res) => {
     data: { ...toDbFields(patch), status: statusFor(merged.endDate) },
     include: { payRates: true },
   });
+  if (patch.pensionMethod && patch.pensionMethod !== job.pensionMethod) await syncJobContributions(job.id);
   res.json({ job: toDto(updated) });
 });
 

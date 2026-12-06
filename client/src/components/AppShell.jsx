@@ -2,13 +2,15 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { RouteProgress } from './Loader.jsx';
 import { ShiftSheetProvider, useShiftSheet } from '../shifts/ShiftSheetContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Home, CalendarDays, ReceiptText, BriefcaseBusiness, Ellipsis, Plus, Clock3 } from 'lucide-react';
+import { Home, CalendarDays, ReceiptText, BriefcaseBusiness, Ellipsis, Plus, Clock3, PiggyBank } from 'lucide-react';
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/shifts', label: 'Shifts', icon: CalendarDays },
   { to: '/payslips', label: 'Payslips', icon: ReceiptText },
   { to: '/jobs', label: 'Jobs', icon: BriefcaseBusiness },
+  // Phones have room for five tabs: Pension is reached from More there.
+  { to: '/pension', label: 'Pension', icon: PiggyBank, desktopOnly: true },
   { to: '/more', label: 'More', icon: Ellipsis },
 ];
 
@@ -89,7 +91,7 @@ function Shell() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-outline bg-surface-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        {NAV.map(({ to, label, icon: Icon, end }) => (
+        {NAV.filter((n) => !n.desktopOnly).map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

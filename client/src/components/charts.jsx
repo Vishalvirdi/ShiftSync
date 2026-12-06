@@ -40,10 +40,10 @@ export function HoursPerWeekChart({ weeks, jobs }) {
     <>
       <div className="h-48" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: -24 }}>
+          <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke={GRID} />
             <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} interval={0} />
-            <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} width={44} unit=" h" />
+            <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} width={48} unit=" h" />
             <Tooltip
               cursor={{ fill: '#f1f5f9' }}
               content={({ active, payload, label }) =>
@@ -106,10 +106,10 @@ export function PayPerMonthChart({ months }) {
     <>
       <div className="h-40" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: -16 }}>
+          <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke={GRID} />
             <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} />
-            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={52} tickFormatter={(v) => `£${v}`} />
+            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={60} tickFormatter={(v) => `£${v}`} />
             <Tooltip
               cursor={{ fill: '#f1f5f9' }}
               content={({ active, payload, label }) =>

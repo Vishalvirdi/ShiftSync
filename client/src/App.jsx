@@ -10,6 +10,9 @@ import JobDetail from './pages/JobDetail.jsx';
 import More from './pages/More.jsx';
 import Shifts from './pages/Shifts.jsx';
 import Placeholder from './pages/Placeholder.jsx';
+import Payslips from './pages/Payslips.jsx';
+import PayslipUpload from './pages/PayslipUpload.jsx';
+import PayslipDetail from './pages/PayslipDetail.jsx';
 
 export default function App() {
   return (
@@ -20,7 +23,9 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="shifts" element={<Shifts />} />
-          <Route path="payslips" element={<Placeholder title="Payslips" stage={7} />} />
+          <Route path="payslips" element={<Payslips />} />
+          <Route path="payslips/upload" element={<PayslipUpload />} />
+          <Route path="payslips/:id" element={<PayslipDetail />} />
           <Route path="jobs" element={<Jobs />} />
           <Route path="jobs/new" element={<JobForm />} />
           <Route path="jobs/:id" element={<JobDetail />} />

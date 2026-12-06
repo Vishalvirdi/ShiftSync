@@ -17,7 +17,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "pdf-lib": "^1.17.1"
   },
   "engines": {
     "node": ">=24"

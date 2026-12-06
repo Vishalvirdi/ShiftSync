@@ -10,6 +10,7 @@ import { jobsRouter } from './routes/jobs.js';
 import { shiftsRouter } from './routes/shifts.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { calendarRouter, icsFeed, icsFeedLimiter } from './routes/calendar.js';
+import { payslipsRouter } from './routes/payslips.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api/shifts', shiftsRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/calendar', calendarRouter);
+  app.use('/api/payslips', payslipsRouter);
 
   // Unknown API routes are JSON 404s, never the SPA page.
   app.use('/api', (_req, res) => {
@@ -70,6 +72,10 @@ export function createApp() {
     }
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large' });
+    if (err.name === 'MulterError') {
+      if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'That file is bigger than 5 MB' });
+      return res.status(400).json({ error: 'Upload one file in the "file" field' });
+    }
     console.error(err);
     res.status(500).json({ error: 'Something went wrong' });
   });

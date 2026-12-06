@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CalendarSync, Check, Copy, LogOut, RefreshCw } from 'lucide-react';
+import { CalendarSync, Check, ChevronRight, Copy, LogOut, PiggyBank, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router';
 import { useApi } from '../lib/useApi.js';
 import { formatDate } from '../lib/jobs.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -44,6 +45,17 @@ export default function More() {
         <p className="text-xs text-slate-500">Logged in as</p>
         <p className="font-semibold">{user.email}</p>
       </section>
+
+      <Link to="/pension" className="card flex items-center gap-3 hover:bg-slate-50">
+        <span className="grid size-10 place-items-center rounded-full bg-primary-container text-primary">
+          <PiggyBank size={18} />
+        </span>
+        <span className="flex-1">
+          <span className="block font-semibold">Pension</span>
+          <span className="block text-sm text-slate-500">Paid in from payslips and your pot value</span>
+        </span>
+        <ChevronRight size={18} className="text-slate-400" />
+      </Link>
 
       <section className="card space-y-3" aria-labelledby="settings-title">
         <h2 id="settings-title" className="font-semibold">

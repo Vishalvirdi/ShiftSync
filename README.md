@@ -42,6 +42,11 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | GET, PATCH, DELETE | /api/payslips/:id | PATCH fixes figures (pence, minutes, ISO dates) |
 | POST | /api/payslips/:id/confirm | needs pay date, period, gross and net |
 | GET | /api/payslips/:id/file | the original file, decrypted for its owner (`?inline=1` to view) |
+| GET | /api/pension | per job: totals paid in (yours, employer, tax relief), pot values, chart series, reminder |
+| GET | /api/pension/reminders | schemes whose pot value is 30+ days old (Home banner) |
+| PUT, DELETE | /api/pension/:jobId/scheme | provider, employerPercentBp, websiteUrl (https) |
+| POST | /api/pension/:jobId/pots | date, valuePence (same date replaces) |
+| DELETE | /api/pension/pots/:id | |
 | GET | /ics/:token.ics | no login: the token is the key. Shifts from 30 days ago to 180 days ahead. Only a SHA-256 hash of the token is stored |
 
 ## Pay rules (server/src/pay)
@@ -77,6 +82,18 @@ Change requests must send JSON and an `Origin` header from this site.
 - Code checks gross − (tax + NI + pension + other) = net to the penny, and compares hours and gross with your logged shifts for the period (flagged over £1). No period printed: it's worked out from the pay date, pay cycle and arrears.
 - The original file is stored AES-256-GCM encrypted (fresh 12-byte IV, auth tag, owner id as extra data) in Postgres and decrypted only for its owner's download. Lose `FILE_ENCRYPTION_KEY` and the files can't be read.
 - Nothing counts until you confirm; unconfirmed drafts are deleted after 7 days.
+
+## Pension (server/src/pension)
+
+- Each confirmed payslip adds a PensionContribution: your pension deduction and the employer's amount as printed. It's kept in step when the payslip is edited, unconfirmed or deleted.
+- Tax relief is added only for relief at source: the payslip shows 80% of your payment, and the provider claims 20% basic-rate relief, so relief = your payment ÷ 4. Net pay and salary sacrifice get relief through lower tax. Changing a job's method recalculates it.
+- Nest has no public API, so you type in the pot value from the app. A reminder shows on Home and the Pension page when the last value is 30+ days old.
+- Chart: running total paid in (stacked: you, employer, relief) against the pot value, month by month, on one £ axis.
+
+## Tests
+
+- `npm test`: everything (builds the app and starts it on port 3100 against DATABASE_URL, so make sure that's your local database).
+- `npm run test:logic`: pay, payslip and pension maths only, in seconds, with no server or database.
 
 ## CI and deploy
 

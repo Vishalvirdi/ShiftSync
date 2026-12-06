@@ -13,6 +13,7 @@ import { checkAddsUp, compareWithShifts } from '../payslips/check.js';
 import { guessPeriod } from '../payslips/period.js';
 import { updatePayslipSchema, payslipListSchema, PAYSLIP_FIGURES, PAYSLIP_DATES } from '../schemas.js';
 import { aiMode } from '../ai/gemini.js';
+import { syncContribution } from '../pension/sync.js';
 import { bankHolidays, taxYearOf } from '../pay/index.js';
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -162,6 +163,7 @@ payslipsRouter.patch('/:id', async (req, res) => {
   const end = patch.periodEnd !== undefined ? patch.periodEnd : fromDbDate(p.periodEnd);
   if (start && end && start > end) throw new HttpError(400, 'Invalid request', [{ path: 'periodEnd', message: 'Period ends before it starts' }]);
   const updated = await prisma.payslip.update({ where: { id: p.id }, data: toDbPatch(patch), omit: NO_FILE });
+  await syncContribution(p.id);
   res.json({ payslip: await withComparison(req.session.userId, updated) });
 });
 
@@ -177,6 +179,7 @@ payslipsRouter.post('/:id/confirm', async (req, res) => {
     data: { status: 'CONFIRMED', confirmedAt: p.confirmedAt ?? new Date() },
     omit: NO_FILE,
   });
+  await syncContribution(p.id); // adds its pension contribution
   res.json({ payslip: await withComparison(req.session.userId, updated) });
 });
 

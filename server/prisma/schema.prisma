@@ -34,15 +34,15 @@ enum PensionMethod {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
   // Only month and year: enough for the minimum wage age band.
   birthMonth   Int
   birthYear    Int
   // First day of the week for weekly totals and the shifts view: 0 = Sunday, 1 = Monday ...
-  weekStartDay Int      @default(1)
-  createdAt    DateTime @default(now())
+  weekStartDay Int       @default(1)
+  createdAt    DateTime  @default(now())
   jobs         Job[]
   icsToken     IcsToken?
   payslips     Payslip[]
@@ -76,11 +76,13 @@ model Job {
   overtimeAfterMins       Int? // per week, Monday to Sunday
   overtimeMultiplierBp    Int?
 
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-  payRates         PayRate[]
-  shifts           Shift[]
-  payslips         Payslip[]
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  payRates      PayRate[]
+  shifts        Shift[]
+  payslips      Payslip[]
+  pensionScheme PensionScheme?
+  contributions PensionContribution[]
 
   @@index([userId])
 }
@@ -143,24 +145,24 @@ enum PayslipStatus {
 // One uploaded payslip. The file is AES-256-GCM encrypted (fresh random IV each time);
 // money in pence, hours in minutes. Figures stay null until read or typed in.
 model Payslip {
-  id                   String        @id @default(cuid())
-  userId               String
-  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  jobId                String
-  job                  Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  status               PayslipStatus @default(DRAFT)
+  id     String        @id @default(cuid())
+  userId String
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId  String
+  job    Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  status PayslipStatus @default(DRAFT)
 
-  fileName             String
-  mimeType             String
-  fileSize             Int
-  fileData             Bytes
-  fileIv               Bytes
-  fileTag              Bytes
-  keyVersion           Int           @default(1)
+  fileName   String
+  mimeType   String
+  fileSize   Int
+  fileData   Bytes
+  fileIv     Bytes
+  fileTag    Bytes
+  keyVersion Int    @default(1)
 
-  payDate              DateTime?     @db.Date
-  periodStart          DateTime?     @db.Date
-  periodEnd            DateTime?     @db.Date
+  payDate              DateTime?            @db.Date
+  periodStart          DateTime?            @db.Date
+  periodEnd            DateTime?            @db.Date
   paidMinutes          Int?
   grossPence           Int?
   taxPence             Int?
@@ -173,13 +175,54 @@ model Payslip {
   ytdTaxPence          Int?
   ytdNiPence           Int?
   // Where each figure was found on the payslip: { grossPence: "Gross pay 381.30", ... }
-  quotes               Json          @default("{}")
-  readBy               String        // gemini | fake | none
+  quotes               Json                 @default("{}")
+  contribution         PensionContribution?
+  readBy               String // gemini | fake | none
   readError            String?
 
-  createdAt            DateTime      @default(now())
-  confirmedAt          DateTime?
+  createdAt   DateTime  @default(now())
+  confirmedAt DateTime?
 
   @@index([userId, payDate])
   @@index([jobId])
+}
+
+// The workplace pension for a job: who runs it and the employer's %. Your own method and %
+// stay on the Job (they drive the take-home estimate). Nest has no public API, so pot values are typed in.
+model PensionScheme {
+  id                String     @id @default(cuid())
+  jobId             String     @unique
+  job               Job        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  provider          String // e.g. "Nest"
+  websiteUrl        String?
+  employerPercentBp Int        @default(300)
+  createdAt         DateTime   @default(now())
+  potValues         PotValue[]
+}
+
+// Paid in from one confirmed payslip (pence). Tax relief is only added for relief at source.
+model PensionContribution {
+  id            String   @id @default(cuid())
+  payslipId     String   @unique
+  payslip       Payslip  @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+  jobId         String
+  job           Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  date          DateTime @db.Date
+  employeePence Int
+  employerPence Int
+  reliefPence   Int
+
+  @@index([jobId, date])
+}
+
+// Pot value on a date, copied from the provider's app.
+model PotValue {
+  id         String        @id @default(cuid())
+  schemeId   String
+  scheme     PensionScheme @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  date       DateTime      @db.Date
+  valuePence Int
+  createdAt  DateTime      @default(now())
+
+  @@unique([schemeId, date])
 }

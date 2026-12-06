@@ -13,6 +13,7 @@ import Placeholder from './pages/Placeholder.jsx';
 import Payslips from './pages/Payslips.jsx';
 import PayslipUpload from './pages/PayslipUpload.jsx';
 import PayslipDetail from './pages/PayslipDetail.jsx';
+import Pension from './pages/Pension.jsx';
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="payslips" element={<Payslips />} />
           <Route path="payslips/upload" element={<PayslipUpload />} />
           <Route path="payslips/:id" element={<PayslipDetail />} />
+          <Route path="pension" element={<Pension />} />
           <Route path="jobs" element={<Jobs />} />
           <Route path="jobs/new" element={<JobForm />} />
           <Route path="jobs/:id" element={<JobDetail />} />

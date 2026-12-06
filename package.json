@@ -13,7 +13,8 @@
     "test": "playwright test",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
-    "secrets": "node scripts/new-secrets.js"
+    "secrets": "node scripts/new-secrets.js",
+    "test:logic": "playwright test --config playwright.logic.config.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

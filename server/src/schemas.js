@@ -169,3 +169,19 @@ export const payslipListSchema = z.object({
   jobId: z.string().max(40).optional(),
   taxYear: z.string().regex(/^\d{4}$/, 'Use the starting year, e.g. 2026').optional(),
 });
+
+// ---------- pension ----------
+export const pensionSchemeSchema = z
+  .object({
+    provider: z.string().trim().min(1, 'Required').max(60),
+    websiteUrl: z.url({ protocol: /^https$/, error: 'Use a https:// link' }).max(300).nullable().default(null),
+    employerPercentBp: z.int().min(0).max(10_000).default(300),
+  })
+  .strict();
+
+export const potValueSchema = z
+  .object({
+    date: isoDate,
+    valuePence: z.int({ error: 'Use whole pence' }).min(0).max(1_000_000_000),
+  })
+  .strict();

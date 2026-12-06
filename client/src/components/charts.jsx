@@ -1,4 +1,4 @@
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ComposedChart, Line } from 'recharts';
 import { JOB_HEX } from '../lib/jobs.js';
 import { formatPence } from '../lib/money.js';
 import { formatHours, formatDayMonth, formatMonthShort } from '../lib/time.js';
@@ -127,6 +127,97 @@ export function PayPerMonthChart({ months }) {
             <tr key={d.label}>
               <th>{d.label}</th>
               <td>{formatPence(d.pence)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+// Pension: total paid in so far (stacked: yours, employer, tax relief) against the pot value.
+// One £ axis for both, since they're the same measure.
+export const PENSION_COLORS = { employeePence: '#4338CA', employerPence: '#0D9488', reliefPence: '#D97706', pot: '#0F172A' };
+const PENSION_PARTS = [
+  ['employeePence', 'You'],
+  ['employerPence', 'Employer'],
+  ['reliefPence', 'Tax relief'],
+];
+
+export function PensionChart({ series }) {
+  const manyYears = series.length > 0 && series[0].month.slice(0, 4) !== series.at(-1).month.slice(0, 4);
+  const data = series.map((m) => ({
+    ...m,
+    label: `${formatMonthShort(m.month.slice(0, 7))}${manyYears ? ` ${m.month.slice(2, 4)}` : ''}`,
+    ...Object.fromEntries(PENSION_PARTS.map(([k]) => [`${k}_p`, m[k] / 100])),
+    pot: m.potPence == null ? null : m.potPence / 100,
+  }));
+  return (
+    <>
+      <div className="h-56" aria-hidden="true">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke={GRID} />
+            <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={8} />
+            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={60} tickFormatter={(v) => `£${v}`} />
+            <Tooltip
+              cursor={{ fill: '#f1f5f9' }}
+              content={({ active, payload, label }) =>
+                active && payload?.length ? (
+                  <TooltipBox
+                    title={label}
+                    rows={[
+                      ...PENSION_PARTS.map(([k, name]) => [name, formatPence(payload[0].payload[k]), PENSION_COLORS[k]]),
+                      ['Paid in', formatPence(payload[0].payload.paidInPence)],
+                      ['Pot value', payload[0].payload.potPence == null ? '—' : formatPence(payload[0].payload.potPence), PENSION_COLORS.pot],
+                    ]}
+                  />
+                ) : null
+              }
+            />
+            {PENSION_PARTS.map(([k], i) => (
+              <Bar
+                key={k}
+                dataKey={`${k}_p`}
+                stackId="paid"
+                fill={PENSION_COLORS[k]}
+                stroke={SURFACE}
+                strokeWidth={2}
+                maxBarSize={24}
+                radius={i === PENSION_PARTS.length - 1 ? [4, 4, 0, 0] : 0}
+                isAnimationActive={false}
+              />
+            ))}
+            <Line
+              dataKey="pot"
+              stroke={PENSION_COLORS.pot}
+              strokeWidth={2}
+              dot={{ r: 4, fill: PENSION_COLORS.pot, stroke: SURFACE, strokeWidth: 2 }}
+              connectNulls
+              isAnimationActive={false}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <table className="sr-only">
+        <caption>Pension paid in and pot value by month</caption>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>You</th>
+            <th>Employer</th>
+            <th>Tax relief</th>
+            <th>Pot value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((d) => (
+            <tr key={d.month}>
+              <th>{d.label}</th>
+              <td>{formatPence(d.employeePence)}</td>
+              <td>{formatPence(d.employerPence)}</td>
+              <td>{formatPence(d.reliefPence)}</td>
+              <td>{d.potPence == null ? '—' : formatPence(d.potPence)}</td>
             </tr>
           ))}
         </tbody>

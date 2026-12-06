@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, CalendarClock, CalendarX, Pencil, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/useApi.js';
 import { formatPence, formatPenceWhole, parsePoundsToPence, formatBp, formatMultiplier } from '../lib/money.js';
 import { formatHours } from '../lib/time.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import TaskList from '../components/TaskList.jsx';
 import {
   jobColor, frequencyLabel, arrearsLabel, paydayLabel, pensionLabel, formatMonthYear, formatDate, todayISO,
 } from '../lib/jobs.js';
@@ -17,7 +18,8 @@ const TABS = ['Details', 'Pay rates', 'Tasks'];
 export default function JobDetail() {
   const { id } = useParams();
   const { data, error, loading, setData } = useApi(`/jobs/${id}`);
-  const [tab, setTab] = useState('Pay rates');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(TABS.includes(params.get('tab')) ? params.get('tab') : 'Pay rates');
 
   if (loading) return <PageLoader label="Loading job…" />;
   if (error) return <ErrorBanner error={error.status === 404 ? { message: 'Job not found' } : error} />;
@@ -61,7 +63,7 @@ export default function JobDetail() {
       {tab === 'Details' && <Details job={job} onChange={(j) => setData({ job: { ...j, stats: job.stats } })} />}
       {tab === 'Pay rates' && <PayRates job={job} onChange={(job) => setData({ job })} />}
       {tab === 'Tasks' && (
-        <div className="card text-sm text-slate-500">Shift task alarms arrive in Stage 9.</div>
+        <TaskList jobId={job.id} />
       )}
     </div>
   );

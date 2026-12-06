@@ -12,6 +12,7 @@ import { dashboardRouter } from './routes/dashboard.js';
 import { calendarRouter, icsFeed, icsFeedLimiter } from './routes/calendar.js';
 import { payslipsRouter } from './routes/payslips.js';
 import { pensionRouter } from './routes/pension.js';
+import { tasksRouter } from './routes/tasks.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
@@ -43,6 +44,7 @@ export function createApp() {
   app.use('/api/calendar', calendarRouter);
   app.use('/api/payslips', payslipsRouter);
   app.use('/api/pension', pensionRouter);
+  app.use('/api/tasks', tasksRouter);
 
   // Unknown API routes are JSON 404s, never the SPA page.
   app.use('/api', (_req, res) => {

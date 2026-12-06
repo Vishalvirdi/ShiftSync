@@ -112,7 +112,7 @@ shiftsRouter.post('/preview', async (req, res) => {
 shiftsRouter.post('/', async (req, res) => {
   const shift = parse(createShiftSchema, req.body);
   await validateShift(req.session.userId, shift);
-  const row = await prisma.shift.create({ data: { ...toDb(shift), source: 'MANUAL' } });
+  const row = await prisma.shift.create({ data: { ...toDb(shift), source: shift.source } });
   res.status(201).json({ shift: await payFor(req.session.userId, fromDb(row)) });
 });
 

@@ -83,6 +83,7 @@ model Job {
   payslips      Payslip[]
   pensionScheme PensionScheme?
   contributions PensionContribution[]
+  tasks         ShiftTask[]
 
   @@index([userId])
 }
@@ -225,4 +226,20 @@ model PotValue {
   createdAt  DateTime      @default(now())
 
   @@unique([schemeId, date])
+}
+
+// A reminder during a shift: at a clock time (atMins, minutes after midnight) or a gap after
+// the shift starts (afterMins), optionally repeating every repeatMins. Exactly one of atMins/afterMins.
+model ShiftTask {
+  id         String   @id @default(cuid())
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  label      String
+  atMins     Int?
+  afterMins  Int?
+  repeatMins Int?
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([jobId])
 }

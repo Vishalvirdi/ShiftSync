@@ -132,7 +132,8 @@ const shiftShape = {
   notes: z.string().trim().max(500).nullable().default(null),
 };
 
-export const createShiftSchema = z.object(shiftShape).strict();
+// Shift mode saves the real start and end with source SHIFT_MODE.
+export const createShiftSchema = z.object({ ...shiftShape, source: z.enum(['MANUAL', 'SHIFT_MODE']).default('MANUAL') }).strict();
 export const updateShiftSchema = z
   .object({ ...shiftShape, breakMins: shiftShape.breakMins.unwrap(), notes: shiftShape.notes.unwrap() })
   .partial()
@@ -185,3 +186,30 @@ export const potValueSchema = z
     valuePence: z.int({ error: 'Use whole pence' }).min(0).max(1_000_000_000),
   })
   .strict();
+
+// ---------- shift tasks ----------
+const taskShape = {
+  label: z.string().trim().min(1, 'Required').max(80),
+  atMins: z.int().min(0).max(1439).nullable(),
+  afterMins: z.int().min(0).max(24 * 60).nullable(),
+  repeatMins: z.int().min(5, 'At least every 5 minutes').max(24 * 60).nullable(),
+  enabled: z.boolean(),
+};
+const oneWhen = (t, ctx) => {
+  if ((t.atMins == null) === (t.afterMins == null)) {
+    ctx.addIssue({ code: 'custom', path: ['atMins'], message: 'Pick a time, or minutes after the shift starts' });
+  }
+};
+export const taskSchema = z.object(taskShape).superRefine(oneWhen);
+export const createTaskSchema = z
+  .object({
+    jobId: z.string().min(1).max(40),
+    ...taskShape,
+    atMins: taskShape.atMins.default(null),
+    afterMins: taskShape.afterMins.default(null),
+    repeatMins: taskShape.repeatMins.default(null),
+    enabled: taskShape.enabled.default(true),
+  })
+  .strict()
+  .superRefine(oneWhen);
+export const updateTaskSchema = z.object(taskShape).partial().strict();

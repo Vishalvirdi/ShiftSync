@@ -30,7 +30,7 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | GET, PATCH, DELETE | /api/jobs/:id | someone else's job is 404; PATCH `endDate` ends a job (it can't end before its last shift), `null` reopens it |
 | POST | /api/jobs/:id/rates | adds a rate from a date; rates are never edited |
 | GET | /api/shifts?from&to | shifts with minutes and pay, plus totals (max 400 days) |
-| POST | /api/shifts | jobId, date, start, end ("HH:mm"), breakMins, notes |
+| POST | /api/shifts | jobId, date, start, end ("HH:mm"), breakMins, notes, source (MANUAL or SHIFT_MODE) |
 | GET, PATCH, DELETE | /api/shifts/:id | |
 | POST | /api/shifts/preview | live estimate; saves nothing |
 | POST | /api/shifts/copy-week | from, to (any day in each week); skips clashes |
@@ -47,6 +47,8 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | PUT, DELETE | /api/pension/:jobId/scheme | provider, employerPercentBp, websiteUrl (https) |
 | POST | /api/pension/:jobId/pots | date, valuePence (same date replaces) |
 | DELETE | /api/pension/pots/:id | |
+| GET, POST | /api/tasks?jobId | shift tasks: label, atMins (clock time) or afterMins (after start), repeatMins, enabled |
+| PATCH, DELETE | /api/tasks/:id | |
 | GET | /ics/:token.ics | no login: the token is the key. Shifts from 30 days ago to 180 days ahead. Only a SHA-256 hash of the token is stored |
 
 ## Pay rules (server/src/pay)
@@ -89,6 +91,15 @@ Change requests must send JSON and an `Origin` header from this site.
 - Tax relief is added only for relief at source: the payslip shows 80% of your payment, and the provider claims 20% basic-rate relief, so relief = your payment ÷ 4. Net pay and salary sacrifice get relief through lower tax. Changing a job's method recalculates it.
 - Nest has no public API, so you type in the pot value from the app. A reminder shows on Home and the Pension page when the last value is 30+ days old.
 - Chart: running total paid in (stacked: you, employer, relief) against the pot value, month by month, on one £ axis.
+
+## Shift mode (client/src/shiftmode)
+
+- Each job has task alarms: a clock time ("10:30") or minutes after the start ("+15"), optionally repeating, with an on/off switch.
+- Shift mode: Start (the tap unlocks sound), a wake lock keeps the screen on, a big clock, the next task and a countdown. A running shift survives a reload.
+- At each task: a full-screen alert, a loud repeating Web Audio tone and vibration (Android), until you tap Done or Snooze 2 min. Alarms over an hour old (phone was locked) are listed as missed rather than rung.
+- A web page can only ring while it's open on screen, so Shift mode warns when the screen lock comes back or the page was in the background. "Add today's tasks to my calendar" downloads an .ics with an alert on each task as a backup.
+- End shift saves the real start and end (to the minute) as a shift with source SHIFT_MODE.
+- The timing rules are plain functions in schedule.js, tested with `npm run test:logic`; the screens are tested with Playwright's fake clock.
 
 ## Tests
 

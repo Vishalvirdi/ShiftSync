@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarCheck, Plus, TriangleAlert, Banknote, Info, BellRing } from 'lucide-react';
+import { CalendarCheck, Plus, TriangleAlert, Banknote, Info, BellRing, AlarmClock } from 'lucide-react';
 import { useApi } from '../lib/useApi.js';
 import { formatPence } from '../lib/money.js';
 import { jobColor, todayISO } from '../lib/jobs.js';
@@ -44,7 +44,12 @@ export default function Home() {
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Hi there</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-semibold">Hi there</h1>
+          <Link to="/shift-mode" className="btn-secondary px-3 py-1.5 text-xs text-primary">
+            <AlarmClock size={14} /> {localStorage.getItem('shiftsync.shiftMode') ? 'Back to shift' : 'Shift mode'}
+          </Link>
+        </div>
         {data?.hasAnyShifts && (
           <div role="radiogroup" aria-label="Period" className="flex rounded-full bg-slate-100 p-1">
             {PERIODS.map(([k, label]) => (

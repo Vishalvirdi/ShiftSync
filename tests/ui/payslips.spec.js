@@ -37,8 +37,8 @@ test('upload a payslip, check it, confirm it, and see the 2-hour shortfall', asy
 
   await page.getByRole('link', { name: 'Back' }).click();
   await page.getByRole('combobox', { name: 'Tax year' }).selectOption({ label: 'Tax year 2026/27' });
-  await expect(page.getByText('2 h short').first()).toBeVisible();
-  await expect(page.getByText('£381.30').first()).toBeVisible();
+  await expect(page.getByText('2 h short').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('£381.30').filter({ visible: true }).first()).toBeVisible();
 });
 
 test("a payslip that doesn't add up is flagged until the figure is fixed", async ({ page }) => {

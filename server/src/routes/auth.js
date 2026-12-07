@@ -4,7 +4,7 @@ import { prisma } from '../db.js';
 import { parse } from '../middleware/validate.js';
 import { loginLimiter, registerLimiter } from '../middleware/rateLimits.js';
 import { requireAuth, requireLogin } from '../middleware/security.js';
-import { sendVerificationCode, verifyCode } from '../email/verification.js';
+import { sendVerificationCode, verifyCode, resendWait } from '../email/verification.js';
 import { startSession } from '../session.js';
 import { HttpError } from '../lib/errors.js';
 import { todayUK, toDbDate } from '../lib/dates.js';
@@ -81,7 +81,9 @@ authRouter.get('/me', requireLogin, async (req, res) => {
   const activeJobs = await prisma.job.count({
     where: { userId: user.id, OR: [{ endDate: null }, { endDate: { gte: toDbDate(todayUK()) } }] },
   });
-  res.json({ user: { ...publicUser(user), activeJobs } });
+  // Not checked yet: how long until "Send a new code" works, so the page can count down.
+  const resendInSecs = user.emailVerifiedAt ? 0 : await resendWait(user.id);
+  res.json({ user: { ...publicUser(user), activeJobs, ...(!user.emailVerifiedAt && { resendInSecs }) } });
 });
 
 // Settings: week start day for weekly totals and the shifts view.

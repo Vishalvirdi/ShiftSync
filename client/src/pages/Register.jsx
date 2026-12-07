@@ -28,11 +28,11 @@ export default function Register() {
         birthMonth: Number(form.birthMonth),
         birthYear: Number(form.birthYear),
       });
-      // Next: type in the code we emailed.
+      // Next: type in the code we emailed. Stay "busy" so the logged-in redirect above
+      // doesn't fire a second navigation (without this state) before this one lands.
       navigate('/verify-email', { replace: true, state: { emailSent } });
     } catch (err) {
       setError(err);
-    } finally {
       setBusy(false);
     }
   }

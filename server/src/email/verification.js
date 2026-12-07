@@ -3,14 +3,23 @@ import { HttpError } from '../lib/errors.js';
 import { CODE_TTL_MS, MAX_ATTEMPTS, newCode, hashCode, codeMatches, canSend, verificationEmail } from './codes.js';
 import { sendEmail, EmailError } from './mailer.js';
 
-// Email a fresh code (it replaces any older one). Throws 429 if sending too often.
-export async function sendVerificationCode(user) {
+async function sendCheck(userId) {
   const sends = await prisma.emailCode.findMany({
-    where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+    where: { userId, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
     orderBy: { createdAt: 'desc' },
     select: { createdAt: true },
   });
-  const allowed = canSend(sends);
+  return canSend(sends);
+}
+
+// Seconds until another code can be sent (0 = now).
+export async function resendWait(userId) {
+  return (await sendCheck(userId)).retryAfterSecs;
+}
+
+// Email a fresh code (it replaces any older one). Throws 429 if sending too often.
+export async function sendVerificationCode(user) {
+  const allowed = await sendCheck(user.id);
   if (!allowed.ok) {
     throw new HttpError(429, `Wait ${allowed.retryAfterSecs} seconds before asking for another code.`, [
       { path: 'retryAfterSecs', message: String(allowed.retryAfterSecs) },

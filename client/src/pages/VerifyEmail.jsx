@@ -17,8 +17,11 @@ export default function VerifyEmail() {
   const [notice, setNotice] = useState(state?.emailSent === false ? "We couldn't send the email. Tap “Send a new code” to try again." : null);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
-  // Seconds until "Send a new code" works again (a code was just sent when you signed up).
-  const [wait, setWait] = useState(state?.emailSent ? 60 : 0);
+  // Seconds until "Send a new code" works again: the server knows when the last code went out.
+  const [wait, setWait] = useState(user?.resendInSecs ?? 0);
+  useEffect(() => {
+    if (user?.resendInSecs) setWait(user.resendInSecs);
+  }, [user?.resendInSecs]);
 
   useEffect(() => {
     if (wait <= 0) return undefined;

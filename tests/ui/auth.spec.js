@@ -1,5 +1,17 @@
 import { test, expect } from '@playwright/test';
+import pg from 'pg';
 import { uniqueEmail, PASSWORD, lastCode } from '../helpers.js';
+
+const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://shiftsync:shiftsync@localhost:5434/shiftsync';
+async function db(sql, params) {
+  const c = new pg.Client({ connectionString: DATABASE_URL });
+  await c.connect();
+  try {
+    return (await c.query(sql, params)).rows;
+  } finally {
+    await c.end();
+  }
+}
 
 test('register, log out, and log back in through the UI', async ({ page }) => {
   const email = uniqueEmail('ui-auth');
@@ -55,7 +67,7 @@ test('register shows field errors', async ({ page }) => {
   await expect(page.getByText('Enter a valid month and year.')).toBeVisible();
 });
 
-test('a code that ran out: ask for a new one and use it', async ({ page }) => {
+test('log out and back in before checking: the wait carries on, then a new code works', async ({ page }) => {
   const email = uniqueEmail('ui-resend');
   await page.goto('/register');
   await page.getByLabel('Email').fill(email);
@@ -66,17 +78,25 @@ test('a code that ran out: ask for a new one and use it', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   const first = await lastCode(page.request, email);
 
-  // Log out and back in later: no wait to ask for a new code.
+  // Logging out and in again doesn't reset the one-a-minute wait: the server remembers.
   await page.getByRole('button', { name: 'Wrong email? Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
-
-  // Too soon after the first email: the server says how long to wait.
-  await page.getByRole('button', { name: 'Send a new code' }).click();
-  await expect(page.getByRole('alert')).toContainText(/Wait \d+ seconds/);
   await expect(page.getByRole('button', { name: /Send a new code in \d+s/ })).toBeDisabled();
-  expect(await lastCode(page.request, email)).toBe(first);
+
+  // A minute later (moved back in the database), ask for a new code and use it.
+  await db(`UPDATE "EmailCode" c SET "createdAt" = c."createdAt" - interval '61 seconds' FROM "User" u WHERE u.id = c."userId" AND u.email = $1`, [email]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Send a new code', exact: true }).click();
+  await expect(page.getByText('New code sent. Codes from before it no longer work.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Send a new code in \d+s/ })).toBeDisabled();
+  const second = await lastCode(page.request, email);
+  expect((await (await page.request.get(`/api/test/emails?to=${encodeURIComponent(email)}`)).json()).emails).toHaveLength(2);
+
+  await page.getByLabel('Code').fill(second);
+  await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
+  expect(first).toMatch(/^\d{6}$/);
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarSync, Check, ChevronRight, Copy, LogOut, PiggyBank, RefreshCw } from 'lucide-react';
+import { CalendarSync, Check, ChevronRight, Copy, Landmark, LogOut, PiggyBank, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router';
 import { useApi } from '../lib/useApi.js';
 import { formatDate } from '../lib/jobs.js';
@@ -53,6 +53,17 @@ export default function More() {
         <span className="flex-1">
           <span className="block font-semibold">Pension</span>
           <span className="block text-sm text-slate-500">Paid in from payslips and your pot value</span>
+        </span>
+        <ChevronRight size={18} className="text-slate-400" />
+      </Link>
+
+      <Link to="/tax-check" className="card flex items-center gap-3 hover:bg-slate-50">
+        <span className="grid size-10 place-items-center rounded-full bg-primary-container text-primary">
+          <Landmark size={18} />
+        </span>
+        <span className="flex-1">
+          <span className="block font-semibold">Tax year check</span>
+          <span className="block text-sm text-slate-500">HMRC's pay figures against your payslips</span>
         </span>
         <ChevronRight size={18} className="text-slate-400" />
       </Link>

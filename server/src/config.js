@@ -16,6 +16,11 @@ export function checkConfig(env = process.env) {
       problems.push('FILE_ENCRYPTION_KEY must be 32 random bytes, base64 encoded');
     }
 
+    if (env.HMRC_MODE === 'fake') problems.push('HMRC_MODE=fake is for tests only, never production');
+    if (env.HMRC_MODE === 'sandbox' && !(env.HMRC_CLIENT_ID && env.HMRC_CLIENT_SECRET)) {
+      problems.push('HMRC_MODE=sandbox needs HMRC_CLIENT_ID and HMRC_CLIENT_SECRET');
+    }
+
     if (env.COOKIE_SECURE === 'false' && env.RENDER) {
       problems.push('COOKIE_SECURE=false must never be set on Render');
     }

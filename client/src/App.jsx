@@ -15,6 +15,7 @@ import PayslipUpload from './pages/PayslipUpload.jsx';
 import PayslipDetail from './pages/PayslipDetail.jsx';
 import Pension from './pages/Pension.jsx';
 import ShiftMode from './pages/ShiftMode.jsx';
+import TaxCheck from './pages/TaxCheck.jsx';
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="payslips/:id" element={<PayslipDetail />} />
           <Route path="pension" element={<Pension />} />
           <Route path="shift-mode" element={<ShiftMode />} />
+          <Route path="tax-check" element={<TaxCheck />} />
           <Route path="jobs" element={<Jobs />} />
           <Route path="jobs/new" element={<JobForm />} />
           <Route path="jobs/:id" element={<JobDetail />} />

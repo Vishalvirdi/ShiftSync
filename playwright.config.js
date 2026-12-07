@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npm run db:deploy -w server && npm start',
     url: `${baseURL}/api/health`,
-    env: { PORT: String(PORT), NODE_ENV: 'test', REGISTER_LIMIT: '10000' },
+    env: { PORT: String(PORT), NODE_ENV: 'test', REGISTER_LIMIT: '10000', HMRC_MODE: 'fake', HMRC_CONNECT_LIMIT: '10000' },
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
   },

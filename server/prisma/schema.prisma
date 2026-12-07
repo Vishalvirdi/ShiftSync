@@ -34,18 +34,20 @@ enum PensionMethod {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
+  id              String           @id @default(cuid())
+  email           String           @unique
+  passwordHash    String
   // Only month and year: enough for the minimum wage age band.
-  birthMonth   Int
-  birthYear    Int
+  birthMonth      Int
+  birthYear       Int
   // First day of the week for weekly totals and the shifts view: 0 = Sunday, 1 = Monday ...
-  weekStartDay Int       @default(1)
-  createdAt    DateTime  @default(now())
-  jobs         Job[]
-  icsToken     IcsToken?
-  payslips     Payslip[]
+  weekStartDay    Int              @default(1)
+  createdAt       DateTime         @default(now())
+  jobs            Job[]
+  icsToken        IcsToken?
+  payslips        Payslip[]
+  hmrc            HmrcConnection?
+  hmrcEmployments HmrcEmployment[]
 }
 
 model Job {
@@ -76,14 +78,15 @@ model Job {
   overtimeAfterMins       Int? // per week, Monday to Sunday
   overtimeMultiplierBp    Int?
 
-  createdAt     DateTime              @default(now())
-  updatedAt     DateTime              @updatedAt
-  payRates      PayRate[]
-  shifts        Shift[]
-  payslips      Payslip[]
-  pensionScheme PensionScheme?
-  contributions PensionContribution[]
-  tasks         ShiftTask[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  payRates        PayRate[]
+  shifts          Shift[]
+  payslips        Payslip[]
+  pensionScheme   PensionScheme?
+  contributions   PensionContribution[]
+  tasks           ShiftTask[]
+  hmrcEmployments HmrcEmployment[]
 
   @@index([userId])
 }
@@ -242,4 +245,35 @@ model ShiftTask {
   createdAt  DateTime @default(now())
 
   @@index([jobId])
+}
+
+// HMRC sandbox connection. Tokens (and your SA UTR) are one AES-256-GCM encrypted JSON blob,
+// bound to the user. Disconnect deletes the row.
+model HmrcConnection {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretData  Bytes
+  secretIv    Bytes
+  secretTag   Bytes
+  keyVersion  Int      @default(1)
+  scope       String
+  connectedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// One employment in a tax year as HMRC has it, with your pay from it (pence), linked to one of your jobs.
+model HmrcEmployment {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taxYear               String // "2025-26"
+  employerPayeReference String
+  employerName          String?
+  payPence              Int?
+  jobId                 String?
+  job                   Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  importedAt            DateTime @default(now())
+
+  @@unique([userId, taxYear, employerPayeReference])
 }

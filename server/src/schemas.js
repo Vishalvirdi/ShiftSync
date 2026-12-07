@@ -213,3 +213,12 @@ export const createTaskSchema = z
   .strict()
   .superRefine(oneWhen);
 export const updateTaskSchema = z.object(taskShape).partial().strict();
+
+// ---------- HMRC ----------
+export const hmrcImportSchema = z
+  .object({
+    taxYear: z.int().min(2016).max(2100), // starting year: 2025 = 2025-26
+    utr: z.string().trim().regex(/^\d{10}$/, 'Your UTR is 10 digits').optional(),
+  })
+  .strict();
+export const hmrcLinkSchema = z.object({ jobId: z.string().min(1).max(40).nullable() }).strict();

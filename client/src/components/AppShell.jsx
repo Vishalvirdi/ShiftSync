@@ -2,7 +2,7 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { RouteProgress } from './Loader.jsx';
 import { ShiftSheetProvider, useShiftSheet } from '../shifts/ShiftSheetContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Home, CalendarDays, ReceiptText, BriefcaseBusiness, Ellipsis, Plus, Clock3, PiggyBank } from 'lucide-react';
+import { Home, CalendarDays, ReceiptText, BriefcaseBusiness, Ellipsis, Plus, Clock3, PiggyBank, Landmark } from 'lucide-react';
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/jobs', label: 'Jobs', icon: BriefcaseBusiness },
   // Phones have room for five tabs: Pension is reached from More there.
   { to: '/pension', label: 'Pension', icon: PiggyBank, desktopOnly: true },
+  { to: '/tax-check', label: 'Tax check', icon: Landmark, desktopOnly: true },
   { to: '/more', label: 'More', icon: Ellipsis },
 ];
 

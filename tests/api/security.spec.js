@@ -41,7 +41,7 @@ test.describe('headers', () => {
     expect((await request.get('/api/auth/me')).headers()['cache-control']).toBe('no-store');
     const { api, job, payslip } = await userWithEverything(playwright, baseURL, 'nocache');
     for (const path of ['/api/jobs', `/api/jobs/${job.id}`, `/api/payslips/${payslip.id}/file`, '/api/account/export']) {
-      expect((await api.get(path)).headers()['cache-control'], path).toBe('no-store');
+      expect((await api.get(path)).headers()['cache-control'], path).toMatch(/\bno-store\b/); // the file download also says "private"
     }
   });
 });

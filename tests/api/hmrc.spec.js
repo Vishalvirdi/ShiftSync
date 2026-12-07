@@ -58,12 +58,16 @@ test('connect, then the totals appear', async ({ playwright, baseURL }) => {
 
   // Same figures on a later visit; the saved UTR is reused for the next import.
   expect((await (await api.get('/api/hmrc/tax-year?year=2025')).json()).totals.hmrcPayPence).toBe(204760);
-  expect((await api.post('/api/hmrc/import', { data: { taxYear: 2025 } })).status()).toBe(201);
+  const again = await api.post('/api/hmrc/import', { data: { taxYear: 2025 } });
+  expect(again.status()).toBe(201);
+  // A fresh import replaces the rows (new ids) but keeps the job links.
+  const reimported = await again.json();
+  expect(reimported.employments.map((e) => e.jobId)).toEqual([rosa.id, fresh.id]);
   // HMRC has nothing yet for some years.
   expect((await api.post('/api/hmrc/import', { data: { taxYear: 2025, utr: '0000000000' } })).status()).toBe(404);
 
   // Unlink and relink a job.
-  const id = c.employments[1].id;
+  const id = reimported.employments[1].id;
   let r = await (await api.patch(`/api/hmrc/employments/${id}`, { data: { jobId: null } })).json();
   expect(r.employments[1]).toMatchObject({ jobId: null, differencePence: null });
   expect(r.unmatchedJobs).toEqual([{ jobId: fresh.id, employer: 'FreshMart', payslipGrossPence: 38130, payslipCount: 1 }]);

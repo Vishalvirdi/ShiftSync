@@ -7,5 +7,6 @@ export default function RequireAuth() {
   const location = useLocation();
   if (user === undefined) return <PageLoader fullScreen label="Opening ShiftSync…" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
   return <Outlet />;
 }

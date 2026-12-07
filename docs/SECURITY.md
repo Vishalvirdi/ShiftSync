@@ -18,6 +18,13 @@ Tests are in `tests/`: `logic/` runs without a server, and `api/` and `ui/` run 
 | Calendar link | Only a SHA-256 hash of the token is stored. Regenerate kills the old link. | [routes/calendar.js](../server/src/routes/calendar.js) | api/history: `the ICS feed has next week's shifts, and an old token gets 404` |
 | Your data | Download everything: a ZIP of your payslips (decrypted) plus CSVs, with spreadsheet formulas neutralised. Delete account needs your password, deletes everything including files and HMRC tokens, and ends every session. | [routes/account.js](../server/src/routes/account.js), [account/export.js](../server/src/account/export.js), [lib/csv.js](../server/src/lib/csv.js) | api/account: `download everything`, `delete account: needs your password, then everything is gone`, `deleting one account leaves everyone else's alone`. ui/account. logic/security: `CSV export` |
 
+## Added in Stage 12: email check at sign-up
+
+- A new account can only use me, verify, resend, log out and delete account until it types in the 6-digit code emailed to it. Everything else is 403 VERIFY_EMAIL. Code: [middleware/security.js](../server/src/middleware/security.js) (`requireAuth` vs `requireLogin`), [email/](../server/src/email/).
+- Codes are HMAC-SHA256 with the server secret, 10 minutes, 5 wrong tries (counted atomically), single use, newest only. Resend: one a minute, five an hour.
+- Production refuses `EMAIL_MODE=fake` or `log`, and Brevo without a sender. The API key never appears in errors or logs.
+- Tests: api/verify (locked until checked, hash only, 5 tries, expiry, resend limits, abandoned accounts freed after a day), logic/email, ui/auth.
+
 ## Added in Stage 11
 
 - **Headers:** a Content-Security-Policy (scripts only from this site, no plugins, no framing), Permissions-Policy, Cross-Origin-Opener-Policy, and HSTS in production.

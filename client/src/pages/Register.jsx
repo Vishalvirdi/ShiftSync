@@ -14,24 +14,25 @@ export default function Register() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Logged in (including right after registering): a new account starts by adding a job.
-  if (user) return <Navigate to="/jobs" replace />;
+  // Already logged in: home (or the email check, if it isn't done yet).
+  if (user && !busy) return <Navigate to={user.emailVerified ? '/jobs' : '/verify-email'} replace />;
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await register({
+      const { emailSent } = await register({
         email: form.email,
         password: form.password,
         birthMonth: Number(form.birthMonth),
         birthYear: Number(form.birthYear),
       });
-      navigate('/jobs', { replace: true });
+      // Next: type in the code we emailed. Stay "busy" so the logged-in redirect above
+      // doesn't fire a second navigation (without this state) before this one lands.
+      navigate('/verify-email', { replace: true, state: { emailSent } });
     } catch (err) {
       setError(err);
-    } finally {
       setBusy(false);
     }
   }

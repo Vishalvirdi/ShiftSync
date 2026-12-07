@@ -15,6 +15,7 @@ import { pensionRouter } from './routes/pension.js';
 import { tasksRouter } from './routes/tasks.js';
 import { hmrcRouter } from './routes/hmrc.js';
 import { accountRouter } from './routes/account.js';
+import { emailMode, fakeOutbox } from './email/mailer.js';
 
 // Pages may only load code, styles, images and data from this site. Recharts sets inline
 // style attributes, so inline styles are allowed; inline scripts are not.
@@ -76,6 +77,13 @@ export function createApp() {
   app.use('/api/tasks', tasksRouter);
   app.use('/api/hmrc', hmrcRouter);
   app.use('/api/account', accountRouter);
+
+  // Tests only (EMAIL_MODE=fake, never production): read the emails "sent" to an address.
+  if (emailMode() === 'fake' && process.env.NODE_ENV !== 'production') {
+    app.get('/api/test/emails', (req, res) => {
+      res.json({ emails: fakeOutbox(String(req.query.to || '')) });
+    });
+  }
 
   // Unknown API routes are JSON 404s, never the SPA page.
   app.use('/api', (_req, res) => {

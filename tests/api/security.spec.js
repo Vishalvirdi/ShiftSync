@@ -57,7 +57,7 @@ test('every data route needs a login', async ({ request }) => {
     ['get', '/api/tasks'], ['post', '/api/tasks'], ['patch', '/api/tasks/x'], ['delete', '/api/tasks/x'],
     ['get', '/api/hmrc'], ['delete', '/api/hmrc'], ['post', '/api/hmrc/connect'], ['post', '/api/hmrc/import'], ['get', '/api/hmrc/tax-year'], ['patch', '/api/hmrc/employments/x'],
     ['get', '/api/account/export'], ['delete', '/api/account'],
-    ['get', '/api/auth/me'], ['patch', '/api/auth/me'],
+    ['get', '/api/auth/me'], ['patch', '/api/auth/me'], ['post', '/api/auth/verify-email'], ['post', '/api/auth/resend-code'],
   ];
   const failures = [];
   for (const [method, path] of routes) {

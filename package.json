@@ -14,7 +14,8 @@
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "secrets": "node scripts/new-secrets.js",
-    "test:logic": "playwright test --config playwright.logic.config.js"
+    "test:logic": "playwright test --config playwright.logic.config.js",
+    "hmrc:sandbox": "node --env-file-if-exists=.env scripts/hmrc-sandbox-setup.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

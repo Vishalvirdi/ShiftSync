@@ -49,6 +49,12 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | DELETE | /api/pension/pots/:id | |
 | GET, POST | /api/tasks?jobId | shift tasks: label, atMins (clock time) or afterMins (after start), repeatMins, enabled |
 | PATCH, DELETE | /api/tasks/:id | |
+| GET, DELETE | /api/hmrc | connection status; DELETE disconnects (tokens, UTR and imported figures) |
+| POST | /api/hmrc/connect | starts HMRC sign-in: returns the URL (state + PKCE kept in your session) |
+| GET | /api/hmrc/callback | HMRC sends you back here; checks state, swaps the code for tokens (saved encrypted) |
+| POST | /api/hmrc/import | taxYear (start year), utr (10 digits, saved encrypted for next time) |
+| GET | /api/hmrc/tax-year?year | HMRC pay per employer vs your confirmed payslips for that tax year |
+| PATCH | /api/hmrc/employments/:id | jobId: link an HMRC employment to one of your jobs |
 | GET | /ics/:token.ics | no login: the token is the key. Shifts from 30 days ago to 180 days ahead. Only a SHA-256 hash of the token is stored |
 
 ## Pay rules (server/src/pay)
@@ -100,6 +106,23 @@ Change requests must send JSON and an `Origin` header from this site.
 - A web page can only ring while it's open on screen, so Shift mode warns when the screen lock comes back or the page was in the background. "Add today's tasks to my calendar" downloads an .ics with an alert on each task as a backup.
 - End shift saves the real start and end (to the minute) as a shift with source SHIFT_MODE.
 - The timing rules are plain functions in schedule.js, tested with `npm run test:logic`; the screens are tested with Playwright's fake clock.
+
+## HMRC sandbox (server/src/hmrc)
+
+- OAuth 2.0 authorization code flow with PKCE against HMRC's sandbox. A random state (checked in constant time, single use, 10 minutes) stops forged callbacks.
+- Tokens and your SA UTR are one AES-256-GCM encrypted blob per user, never sent to the browser. Access tokens are refreshed when they're about to expire (HMRC refresh tokens work once, so the new one is saved straight away).
+- Scopes: read:individual-employment and read:individual-income only. HMRC gives yearly totals per employer (pay from employment), not payslips, and only after PAYE reconciliation.
+- HmrcClient has a sandbox version and a fake (HMRC_MODE=fake, tests only; refused in production). HMRC_MODE defaults to sandbox when HMRC_CLIENT_ID and HMRC_CLIENT_SECRET are set, otherwise off.
+- The Tax year check page matches HMRC employers to your jobs by name (you can change it) and flags differences over £1.
+
+### Setting up the sandbox app
+
+1. Register on the [HMRC Developer Hub](https://developer.service.hmrc.gov.uk) and add a **sandbox** application.
+2. Subscribe it to **Individual Employment** and **Individual Income**.
+3. Add redirect URIs: `http://localhost:5173/api/hmrc/callback` (dev) and `https://<your-render-app>/api/hmrc/callback`.
+4. Put the client ID and secret in `.env` (and Render): `HMRC_CLIENT_ID`, `HMRC_CLIENT_SECRET`.
+5. Also subscribe the app to **Create Test User** and **Individual PAYE Test Support**, then run `npm run hmrc:sandbox` (optionally `-- --tax-year 2024-25` or `-- --utr <existing test UTR>`). It creates a test individual, adds HMRC's PAYE test data for the tax year, and prints the test user ID, password and UTR.
+6. In ShiftSync: Tax year check > Connect HMRC, sign in as the test user, then import that tax year with the UTR.
 
 ## Tests
 

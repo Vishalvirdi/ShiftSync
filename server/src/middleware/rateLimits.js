@@ -31,3 +31,13 @@ export const uploadLimiter = rateLimit({
   keyGenerator: (req) => req.session?.userId || ipKeyGenerator(req.ip),
   handler: (_req, res) => res.status(429).json({ error: 'Too many uploads. Try again in an hour.' }),
 });
+
+// Starting HMRC sign-in, per account per hour.
+export const hmrcConnectLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: Number(process.env.HMRC_CONNECT_LIMIT) || 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.session?.userId || ipKeyGenerator(req.ip),
+  handler: (_req, res) => res.status(429).json({ error: 'Too many tries. Try again in an hour.' }),
+});

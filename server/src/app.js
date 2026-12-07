@@ -14,6 +14,24 @@ import { payslipsRouter } from './routes/payslips.js';
 import { pensionRouter } from './routes/pension.js';
 import { tasksRouter } from './routes/tasks.js';
 import { hmrcRouter } from './routes/hmrc.js';
+import { accountRouter } from './routes/account.js';
+
+// Pages may only load code, styles, images and data from this site. Recharts sets inline
+// style attributes, so inline styles are allowed; inline scripts are not.
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
@@ -28,7 +46,12 @@ export function createApp() {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
       'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+      'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
+      'Cross-Origin-Opener-Policy': 'same-origin',
     });
+    // HTTPS only, for six months, once the browser has seen the site over HTTPS (Render).
+    if (process.env.NODE_ENV === 'production') res.set('Strict-Transport-Security', 'max-age=15552000');
     next();
   });
 
@@ -37,6 +60,11 @@ export function createApp() {
     res.json({ status: 'ok', time: new Date().toISOString() });
   });
 
+  // Pay data, payslips and exports must never sit in a browser or proxy cache.
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api', originCheck, express.json({ limit: '100kb' }), sessionMiddleware());
   app.use('/api/auth', authRouter);
   app.use('/api/jobs', jobsRouter);
@@ -47,6 +75,7 @@ export function createApp() {
   app.use('/api/pension', pensionRouter);
   app.use('/api/tasks', tasksRouter);
   app.use('/api/hmrc', hmrcRouter);
+  app.use('/api/account', accountRouter);
 
   // Unknown API routes are JSON 404s, never the SPA page.
   app.use('/api', (_req, res) => {

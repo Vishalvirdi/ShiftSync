@@ -24,7 +24,7 @@ test('connect HMRC, import a tax year, compare, disconnect', async ({ page }) =>
   await expect(rows.nth(0)).toContainText('£762.60');
   await expect(rows.nth(0)).toContainText('£762.60 more on HMRC'); // no payslips uploaded yet
   await expect(page.getByLabel('Job for Cafe Rosa Ltd')).toHaveValue(/.+/); // matched to Café Rosa by name
-  await expect(page.getByTestId('hmrc-total')).toHaveText('£2,048.60');
+  await expect(page.getByTestId('hmrc-total')).toHaveText('£2,047.60');
   await expect(page.getByLabel('Self Assessment UTR')).toHaveAttribute('aria-invalid', 'false');
   await expect(page.getByText('Saved (ends 890)')).toBeVisible();
 

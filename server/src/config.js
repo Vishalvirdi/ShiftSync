@@ -15,6 +15,11 @@ export function checkConfig(env = process.env) {
     if (Buffer.from(key, 'base64').length !== 32) {
       problems.push('FILE_ENCRYPTION_KEY must be 32 random bytes, base64 encoded');
     }
+    const old = env.FILE_ENCRYPTION_KEY_OLD;
+    if (old && Buffer.from(old, 'base64').length !== 32) {
+      problems.push('FILE_ENCRYPTION_KEY_OLD must be 32 bytes, base64 encoded (or not set)');
+    }
+    if (old && old === key) problems.push('FILE_ENCRYPTION_KEY_OLD is the same as FILE_ENCRYPTION_KEY');
 
     if (env.HMRC_MODE === 'fake') problems.push('HMRC_MODE=fake is for tests only, never production');
     if (env.HMRC_MODE === 'sandbox' && !(env.HMRC_CLIENT_ID && env.HMRC_CLIENT_SECRET)) {

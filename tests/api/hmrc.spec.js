@@ -49,7 +49,7 @@ test('connect, then the totals appear', async ({ playwright, baseURL }) => {
   const res = await api.post('/api/hmrc/import', { data: { taxYear: 2025, utr: '1234567890' } });
   expect(res.status(), await res.text()).toBe(201);
   const c = await res.json();
-  expect(c).toMatchObject({ taxYear: 2025, label: '2025/26', imported: true, totals: { hmrcPayPence: 204860, payslipGrossPence: 114390 } });
+  expect(c).toMatchObject({ taxYear: 2025, label: '2025/26', imported: true, totals: { hmrcPayPence: 204760, payslipGrossPence: 114390 } });
   expect(c.employments.map((e) => [e.employerName, e.jobId, e.hmrcPayPence, e.payslipGrossPence, e.payslipCount, e.differencePence, e.flagged])).toEqual([
     ['Cafe Rosa Ltd', rosa.id, 76260, 76260, 2, 0, false],
     ['FreshMart Stores PLC', fresh.id, 128500, 38130, 1, 90370, true],
@@ -57,13 +57,17 @@ test('connect, then the totals appear', async ({ playwright, baseURL }) => {
   expect((await (await api.get('/api/hmrc')).json()).utrEnding).toBe('890');
 
   // Same figures on a later visit; the saved UTR is reused for the next import.
-  expect((await (await api.get('/api/hmrc/tax-year?year=2025')).json()).totals.hmrcPayPence).toBe(204860);
-  expect((await api.post('/api/hmrc/import', { data: { taxYear: 2025 } })).status()).toBe(201);
+  expect((await (await api.get('/api/hmrc/tax-year?year=2025')).json()).totals.hmrcPayPence).toBe(204760);
+  const again = await api.post('/api/hmrc/import', { data: { taxYear: 2025 } });
+  expect(again.status()).toBe(201);
+  // A fresh import replaces the rows (new ids) but keeps the job links.
+  const reimported = await again.json();
+  expect(reimported.employments.map((e) => e.jobId)).toEqual([rosa.id, fresh.id]);
   // HMRC has nothing yet for some years.
   expect((await api.post('/api/hmrc/import', { data: { taxYear: 2025, utr: '0000000000' } })).status()).toBe(404);
 
   // Unlink and relink a job.
-  const id = c.employments[1].id;
+  const id = reimported.employments[1].id;
   let r = await (await api.patch(`/api/hmrc/employments/${id}`, { data: { jobId: null } })).json();
   expect(r.employments[1]).toMatchObject({ jobId: null, differencePence: null });
   expect(r.unmatchedJobs).toEqual([{ jobId: fresh.id, employer: 'FreshMart', payslipGrossPence: 38130, payslipCount: 1 }]);

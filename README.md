@@ -2,7 +2,19 @@
 
 A personal work diary for hourly jobs: log shifts, see hours and expected pay, check payslips, track your pension.
 
-Build plan: `ShiftSync — Build Plan (shifts, pay, payslips, pension).docx`. Design: [design/](design/).
+Build plan: `ShiftSync — Build Plan (shifts, pay, payslips, pension).docx`. Design: [design/](design/). Security review: [docs/SECURITY.md](docs/SECURITY.md).
+
+Exact pay maths in whole pence with over 200 tests, AI that only reads payslips and is checked by code, encrypted payslip files, and OAuth against HMRC's sandbox.
+
+| Home | Payslip check |
+|---|---|
+| ![Home: hours and pay so far, payday forecast and charts](docs/screenshots/home.png) | ![A payslip checked against the logged shifts](docs/screenshots/payslip.png) |
+| **Pension** | **Shift mode** |
+| ![Pension paid in against the pot value](docs/screenshots/pension.png) | ![Shift mode: big clock and the next task](docs/screenshots/shift-mode.png) |
+
+![Demo](docs/screenshots/demo.gif)
+
+Screenshots and the demo come from `npm run screenshots` (see [Screenshots](#screenshots)).
 
 ## Run it
 
@@ -55,6 +67,8 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 | POST | /api/hmrc/import | taxYear (start year), utr (10 digits, saved encrypted for next time) |
 | GET | /api/hmrc/tax-year?year | HMRC pay per employer vs your confirmed payslips for that tax year |
 | PATCH | /api/hmrc/employments/:id | jobId: link an HMRC employment to one of your jobs |
+| GET | /api/account/export | "Download everything": a ZIP of your payslip files (decrypted) and CSVs of jobs, rates, shifts, payslips, pension and tasks (10 per hour) |
+| DELETE | /api/account | password: deletes the account and everything in it, and ends every session |
 | GET | /ics/:token.ics | no login: the token is the key. Shifts from 30 days ago to 180 days ahead. Only a SHA-256 hash of the token is stored |
 
 ## Pay rules (server/src/pay)
@@ -124,6 +138,20 @@ Change requests must send JSON and an `Origin` header from this site.
 5. Also subscribe the app to **Create Test User** and **Individual PAYE Test Support**, then run `npm run hmrc:sandbox` (optionally `-- --tax-year 2024-25` or `-- --utr <existing test UTR>`). It creates a test individual, adds HMRC's PAYE test data for the tax year, and prints the test user ID, password and UTR.
 6. In ShiftSync: Tax year check > Connect HMRC, sign in as the test user, then import that tax year with the UTR.
 
+## Your data
+
+- **Download everything** (More > Your data): a ZIP with `payslips/` (each file exactly as uploaded) plus `jobs.csv`, `pay-rates.csv`, `shifts.csv` (paid hours and gross per shift), `payslips.csv`, `pension.csv`, `pension-pots.csv` and `shift-tasks.csv`. Text that a spreadsheet would run as a formula gets a leading `'`.
+- **Delete account** asks for your password. The database deletes everything that belongs to the user in one go: jobs, rates, shifts, payslips with their encrypted files, pension, tasks, the calendar link, and HMRC tokens and figures. It also deletes every login session for the account.
+
+## Changing the encryption key
+
+Payslip files and HMRC tokens are encrypted with `FILE_ENCRYPTION_KEY`. To change it without losing anything:
+
+1. `npm run secrets` gives a new `FILE_ENCRYPTION_KEY`. Save it in your password manager.
+2. On Render, set `FILE_ENCRYPTION_KEY_OLD` to the current key and `FILE_ENCRYPTION_KEY` to the new one, then deploy. The app now saves with the new key and still opens files saved with the old one.
+3. In a terminal with the same two keys and the production `DATABASE_URL` set, run `npm run rotate-key -- --dry-run` (this changes nothing), then `npm run rotate-key`. It re-encrypts each row, checks the new copy opens, and is safe to run again.
+4. When it reports 0 failed, remove `FILE_ENCRYPTION_KEY_OLD` on Render and deploy.
+
 ## Tests
 
 - `npm test`: everything (builds the app and starts it on port 3100 against DATABASE_URL, so make sure that's your local database).
@@ -146,14 +174,34 @@ Keep a copy of `FILE_ENCRYPTION_KEY` in your password manager: without it, store
 
 Render Free sleeps after 15 minutes without traffic, so the first visit after that takes about a minute.
 
+## Screenshots
+
+With the app running locally (`npm run dev`), run `npm run screenshots` (or `-- --url http://localhost:3000`).
+It makes a demo account with made-up shifts, a payslip and a pension, then saves `docs/screenshots/*.png` and a `demo.webm` video.
+It only runs against localhost. To turn the video into the README GIF (needs ffmpeg):
+
+```bash
+ffmpeg -i docs/screenshots/demo.webm -vf "fps=10,scale=480:-1:flags=lanczos" docs/screenshots/demo.gif
+```
+
+## What I'd add next
+
+- **Real HMRC access:** apply for production credentials. That needs a privacy policy, terms and a security write-up ([docs/SECURITY.md](docs/SECURITY.md) is the start).
+- **Native app with real alarms:** wrap the app with Capacitor and use local notifications, so tasks ring with the app closed.
+- **Read a rota photo:** snap the rota on the staff noticeboard and Gemini adds your shifts.
+- **Holiday pay tracker, student loan deductions and Scottish tax bands:** each as a new dated rules file with its own tests.
+- **P60 and P45 upload** to check yearly totals.
+- **Email check at sign-up** with a one-time code, so only real people can register.
+
 ## Layout
 
 ```
 client/   React + Vite + Tailwind + React Router + PWA
 server/   Express API (src/routes), Prisma schema and migrations (prisma/); serves client/dist in production
-tests/    Playwright (api/, ui/)
+tests/    Playwright (logic/, api/, ui/)
+scripts/  secrets, HMRC sandbox setup, key change, screenshots
 design/   Design spec and screenshots
-docs/     LEARNINGS.md
+docs/     LEARNINGS.md, SECURITY.md, screenshots/
 ```
 
 ## Install on your phone

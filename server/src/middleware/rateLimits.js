@@ -41,3 +41,24 @@ export const hmrcConnectLimiter = rateLimit({
   keyGenerator: (req) => req.session?.userId || ipKeyGenerator(req.ip),
   handler: (_req, res) => res.status(429).json({ error: 'Too many tries. Try again in an hour.' }),
 });
+
+// "Download everything" decrypts every payslip, so it's limited per account per hour.
+export const exportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: Number(process.env.EXPORT_LIMIT) || 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.session?.userId || ipKeyGenerator(req.ip),
+  handler: (_req, res) => res.status(429).json({ error: 'Too many downloads. Try again in an hour.' }),
+});
+
+// Wrong passwords on "Delete account", per account: 5 in 15 minutes. A correct one doesn't count.
+export const deleteAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.session?.userId || ipKeyGenerator(req.ip),
+  handler: tooMany,
+});

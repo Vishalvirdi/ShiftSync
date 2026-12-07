@@ -18,6 +18,22 @@ export function fileKey(env = process.env) {
   return createHash('sha256').update('shiftsync-development-key-not-secret').digest();
 }
 
+// During a key change: the key being replaced. Files are re-encrypted by
+// scripts/rotate-file-key.js; until then they still open with this one.
+export function oldFileKey(env = process.env) {
+  if (!env.FILE_ENCRYPTION_KEY_OLD) return null;
+  const key = Buffer.from(env.FILE_ENCRYPTION_KEY_OLD, 'base64');
+  if (key.length !== 32) throw new Error('FILE_ENCRYPTION_KEY_OLD must be 32 bytes, base64 encoded');
+  return key;
+}
+
+// Parse a base64 key given on the command line or in the environment.
+export function parseKey(base64, name = 'key') {
+  const key = Buffer.from(String(base64 || ''), 'base64');
+  if (key.length !== 32) throw new Error(`${name} must be 32 random bytes, base64 encoded`);
+  return key;
+}
+
 export function encryptFile(plain, ownerId, key = fileKey()) {
   const iv = randomBytes(12);
   const cipher = createCipheriv(ALGO, key, iv);
@@ -26,7 +42,19 @@ export function encryptFile(plain, ownerId, key = fileKey()) {
   return { data, iv, tag: cipher.getAuthTag() };
 }
 
-export function decryptFile({ data, iv, tag }, ownerId, key = fileKey()) {
+// With no key given: the current key, then (during a key change) the old one.
+export function decryptFile(enc, ownerId, key) {
+  if (key) return decryptWith(enc, ownerId, key);
+  const old = oldFileKey();
+  try {
+    return decryptWith(enc, ownerId, fileKey());
+  } catch (err) {
+    if (!old) throw err;
+    return decryptWith(enc, ownerId, old);
+  }
+}
+
+function decryptWith({ data, iv, tag }, ownerId, key) {
   const decipher = createDecipheriv(ALGO, key, Buffer.from(iv));
   decipher.setAAD(Buffer.from(ownerId));
   decipher.setAuthTag(Buffer.from(tag));

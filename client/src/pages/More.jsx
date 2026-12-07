@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { CalendarSync, Check, ChevronRight, Copy, Landmark, LogOut, PiggyBank, RefreshCw } from 'lucide-react';
+import { CalendarSync, Check, ChevronRight, Copy, Download, Landmark, LogOut, PiggyBank, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useApi } from '../lib/useApi.js';
 import { formatDate } from '../lib/jobs.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { api } from '../lib/api.js';
+import { api, ApiError } from '../lib/api.js';
 import { WEEKDAYS } from '../lib/time.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { Field } from '../components/ui.jsx';
@@ -92,6 +92,8 @@ export default function More() {
       </section>
 
       <CalendarFeed />
+
+      <YourData />
 
       <button type="button" className="btn-secondary w-full text-error" onClick={() => setConfirming(true)}>
         <LogOut size={16} /> Log out
@@ -217,6 +219,83 @@ function CalendarFeed() {
         onConfirm={newLink}
         onCancel={() => setConfirmNew(false)}
       />
+    </section>
+  );
+}
+
+// Download everything as a ZIP, or delete the account and everything in it.
+function YourData() {
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  function close() {
+    setDeleting(false);
+    setPassword('');
+    setError(null);
+  }
+
+  async function deleteAccount() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/account', { method: 'DELETE', body: { password } });
+      window.location.assign('/login?deleted=1'); // full reload: nothing of the old account stays in memory
+    } catch (err) {
+      setError(err instanceof ApiError ? err.fieldErrors.password || err.message : 'Something went wrong');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card space-y-3" aria-labelledby="data-title">
+      <div className="flex items-start gap-3">
+        <ShieldCheck size={20} className="mt-0.5 shrink-0 text-primary" />
+        <div className="space-y-1">
+          <h2 id="data-title" className="font-semibold">
+            Your data
+          </h2>
+          <p className="text-sm text-slate-500">
+            A ZIP of your payslip files plus your jobs, pay rates, shifts, payslip figures and pension as spreadsheets (CSV).
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <a href="/api/account/export" download className="btn-primary">
+          <Download size={16} /> Download everything
+        </a>
+        <button type="button" className="btn-secondary text-error" onClick={() => setDeleting(true)}>
+          <Trash2 size={16} /> Delete account
+        </button>
+      </div>
+
+      <ConfirmDialog
+        open={deleting}
+        icon={Trash2}
+        danger
+        title="Delete your account?"
+        message="This deletes your jobs, shifts, payslips and their files, pension records and HMRC connection. It can't be undone. Download everything first if you want a copy."
+        confirmLabel="Delete everything"
+        busyLabel="Deleting…"
+        busy={busy}
+        onConfirm={deleteAccount}
+        onCancel={close}
+      >
+        <Field label="Your password" htmlFor="deletePassword" error={error}>
+          <input
+            id="deletePassword"
+            type="password"
+            autoComplete="current-password"
+            className="input"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && password && !busy) deleteAccount();
+            }}
+          />
+        </Field>
+      </ConfirmDialog>
     </section>
   );
 }

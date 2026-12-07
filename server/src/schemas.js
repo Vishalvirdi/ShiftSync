@@ -222,3 +222,6 @@ export const hmrcImportSchema = z
   })
   .strict();
 export const hmrcLinkSchema = z.object({ jobId: z.string().min(1).max(40).nullable() }).strict();
+
+// ---------- account ----------
+export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Type your password').max(200) }).strict();

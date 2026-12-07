@@ -24,9 +24,11 @@ export function AuthProvider({ children }) {
     await api('/auth/login', { method: 'POST', body: { email, password } });
     await refresh();
   };
+  // Returns { emailSent }: whether the sign-up code went out.
   const register = async (body) => {
-    await api('/auth/register', { method: 'POST', body });
+    const res = await api('/auth/register', { method: 'POST', body });
     await refresh();
+    return res;
   };
   // Full reload to /login: drops every bit of the old user's data held in memory.
   const logout = async () => {

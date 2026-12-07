@@ -34,7 +34,9 @@ Ports: 5432 is a local Windows Postgres and 5433 is LeaseSync, so ShiftSync's da
 
 | Method | Path | |
 |---|---|---|
-| POST | /api/auth/register | email, password, birthMonth, birthYear |
+| POST | /api/auth/register | email, password, birthMonth, birthYear. Emails a 6-digit code; the account can't be used until it's typed in |
+| POST | /api/auth/verify-email | code: 10 minutes, 5 wrong tries, single use (403 VERIFY_EMAIL on data routes until then) |
+| POST | /api/auth/resend-code | a new code: one a minute, five an hour; older codes stop working |
 | POST | /api/auth/login | 5 failed tries per email per 15 min, then 429 |
 | POST | /api/auth/logout | |
 | GET | /api/auth/me | |
@@ -138,6 +140,23 @@ Change requests must send JSON and an `Origin` header from this site.
 5. Also subscribe the app to **Create Test User** and **Individual PAYE Test Support**, then run `npm run hmrc:sandbox` (optionally `-- --tax-year 2024-25` or `-- --utr <existing test UTR>`). It creates a test individual, adds HMRC's PAYE test data for the tax year, and prints the test user ID, password and UTR.
 6. In ShiftSync: Tax year check > Connect HMRC, sign in as the test user, then import that tax year with the UTR.
 
+## Email check at sign-up
+
+New accounts get a 6-digit code by email and can only use the sign-in pages until they type it in. That way only people who own the inbox can sign up.
+
+- Codes are stored as an HMAC (keyed with SESSION_SECRET), last 10 minutes, allow 5 wrong tries and work once. Only the newest code counts.
+- "Send a new code": one a minute, five an hour.
+- An account that's never checked stops holding its email after a day, so the inbox owner can sign up.
+- Accounts made before Stage 12 count as checked.
+- Sending uses Brevo's HTTPS API (Render Free blocks SMTP). In development without a key, the email is printed in the server terminal. Tests use EMAIL_MODE=fake.
+
+### Setting up Brevo
+
+1. Make a free account at [brevo.com](https://www.brevo.com) (300 emails a day).
+2. Under **Senders, domains & dedicated IPs > Senders**, add the address emails come from (e.g. your Gmail) and click the link Brevo sends to it.
+3. Under **SMTP & API > API keys**, create a key.
+4. On Render, add `BREVO_API_KEY` (the key) and `EMAIL_FROM` (the sender address), then deploy. Without them, new sign-ups can't be finished.
+
 ## Your data
 
 - **Download everything** (More > Your data): a ZIP with `payslips/` (each file exactly as uploaded) plus `jobs.csv`, `pay-rates.csv`, `shifts.csv` (paid hours and gross per shift), `payslips.csv`, `pension.csv`, `pension-pots.csv` and `shift-tasks.csv`. Text that a spreadsheet would run as a formula gets a leading `'`.
@@ -191,7 +210,6 @@ ffmpeg -i docs/screenshots/demo.webm -vf "fps=10,scale=480:-1:flags=lanczos" doc
 - **Read a rota photo:** snap the rota on the staff noticeboard and Gemini adds your shifts.
 - **Holiday pay tracker, student loan deductions and Scottish tax bands:** each as a new dated rules file with its own tests.
 - **P60 and P45 upload** to check yearly totals.
-- **Email check at sign-up** with a one-time code, so only real people can register.
 
 ## Layout
 

@@ -26,6 +26,11 @@ export function checkConfig(env = process.env) {
       problems.push('HMRC_MODE=sandbox needs HMRC_CLIENT_ID and HMRC_CLIENT_SECRET');
     }
 
+    if (['fake', 'log'].includes(env.EMAIL_MODE)) problems.push(`EMAIL_MODE=${env.EMAIL_MODE} is for tests and development only`);
+    if ((env.EMAIL_MODE === 'brevo' || (!env.EMAIL_MODE && env.BREVO_API_KEY)) && !(env.BREVO_API_KEY && env.EMAIL_FROM)) {
+      problems.push('Brevo email needs BREVO_API_KEY and EMAIL_FROM');
+    }
+
     if (env.COOKIE_SECURE === 'false' && env.RENDER) {
       problems.push('COOKIE_SECURE=false must never be set on Render');
     }

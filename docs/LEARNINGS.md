@@ -66,4 +66,10 @@ Three bullets per stage: what I learned, what surprised me, what I'd do differen
 
 - 
 - 
+-
+
+## Stage 12: Email check at sign-up
+
+- 
+- 
 - 

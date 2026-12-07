@@ -2,17 +2,17 @@ import { Router } from 'express';
 import argon2 from 'argon2';
 import { prisma } from '../db.js';
 import { parse } from '../middleware/validate.js';
-import { requireAuth } from '../middleware/security.js';
+import { requireAuth, requireLogin } from '../middleware/security.js';
 import { exportLimiter, deleteAccountLimiter } from '../middleware/rateLimits.js';
 import { HttpError } from '../lib/errors.js';
 import { buildExport } from '../account/export.js';
 import { deleteAccountSchema } from '../schemas.js';
 
 export const accountRouter = Router();
-accountRouter.use(requireAuth);
+accountRouter.use(requireLogin);
 
 // GET /api/account/export: a ZIP of everything (payslip files decrypted, data as CSV).
-accountRouter.get('/export', exportLimiter, async (req, res) => {
+accountRouter.get('/export', requireAuth, exportLimiter, async (req, res) => {
   const { fileName, zip } = await buildExport(req.session.userId);
   res.set({
     'Content-Type': 'application/zip',

@@ -27,6 +27,8 @@ export const registerSchema = z.object({
 
 export const settingsSchema = z.object({ weekStartDay: z.int().min(0).max(6) }).strict();
 
+export const verifyEmailSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Type the 6-digit code from the email') }).strict();
+
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().max(254),
   password: z.string().max(200),

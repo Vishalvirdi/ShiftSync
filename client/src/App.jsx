@@ -16,12 +16,14 @@ import PayslipDetail from './pages/PayslipDetail.jsx';
 import Pension from './pages/Pension.jsx';
 import ShiftMode from './pages/ShiftMode.jsx';
 import TaxCheck from './pages/TaxCheck.jsx';
+import VerifyEmail from './pages/VerifyEmail.jsx';
 
 export default function App() {
   return (
     <Routes>
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
+      <Route path="verify-email" element={<VerifyEmail />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route index element={<Home />} />

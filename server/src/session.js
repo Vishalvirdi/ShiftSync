@@ -34,11 +34,13 @@ export function sessionMiddleware() {
 }
 
 // New session id on login/register so an old (possibly planted) id can't be reused.
-export function startSession(req, userId) {
+// emailVerified is cached in the session (requireAuth reads it on every request).
+export function startSession(req, userId, emailVerified) {
   return new Promise((resolve, reject) => {
     req.session.regenerate((err) => {
       if (err) return reject(err);
       req.session.userId = userId;
+      req.session.emailVerified = emailVerified;
       req.session.save((err2) => (err2 ? reject(err2) : resolve()));
     });
   });

@@ -6,6 +6,20 @@ export function uniqueEmail(tag = 'user') {
   return `${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.shiftsync.dev`;
 }
 
+// The newest sign-up code emailed to an address (EMAIL_MODE=fake keeps emails in memory).
+export async function lastCode(request, email) {
+  const { emails } = await (await request.get(`/api/test/emails?to=${encodeURIComponent(email)}`)).json();
+  const code = emails.at(-1)?.subject.match(/^(\d{6}) /)?.[1];
+  expect(code, `no code emailed to ${email}`).toBeTruthy();
+  return code;
+}
+
+// Type in the emailed code, as a new user does.
+export async function verifyEmail(request, email) {
+  const res = await request.post('/api/auth/verify-email', { data: { code: await lastCode(request, email) } });
+  expect(res.status(), await res.text()).toBe(200);
+}
+
 // A fresh API client with its own cookie jar, already registered and logged in.
 export async function newUser(playwright, baseURL, tag) {
   const api = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL } });
@@ -14,6 +28,7 @@ export async function newUser(playwright, baseURL, tag) {
     data: { email, password: PASSWORD, birthMonth: 6, birthYear: 2002 },
   });
   expect(res.status(), await res.text()).toBe(201);
+  await verifyEmail(api, email);
   return { api, email };
 }
 
@@ -49,5 +64,6 @@ export async function loginPage(page, tag = 'ui') {
     data: { email, password: PASSWORD, birthMonth: 6, birthYear: 2002 },
   });
   expect(res.status(), await res.text()).toBe(201);
+  await verifyEmail(page.request, email);
   return email;
 }

@@ -9,7 +9,7 @@ if (process.env.NODE_ENV === 'production') startBankHolidayRefresh();
 
 const { emailMode } = await import('./email/mailer.js');
 if (emailMode() === 'off') {
-  console.warn('Email is off (no BREVO_API_KEY): new accounts can be made but not verified, so they can't be used.');
+  console.warn('Email is off (no BREVO_API_KEY): new accounts can be made but not verified, so they cannot be used yet.');
 }
 
 const port = Number(process.env.PORT) || 3000;
